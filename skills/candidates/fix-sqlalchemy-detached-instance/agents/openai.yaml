@@ -1,0 +1,4 @@
+interface:
+  display_name: "Fix SQLAlchemy Detached Instances"
+  short_description: "Resolve SQLAlchemy detached-instance failures"
+  default_prompt: "Use $fix-sqlalchemy-detached-instance to diagnose and safely fix this SQLAlchemy session-boundary serialization failure."

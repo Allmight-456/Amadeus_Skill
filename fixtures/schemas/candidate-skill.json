@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "intent",
+    "activation",
+    "execution",
+    "termination",
+    "compatibility",
+    "provenance",
+    "skill"
+  ],
+  "properties": {
+    "intent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["goal", "reusableProblem"],
+      "properties": {
+        "goal": { "type": "string" },
+        "reusableProblem": { "type": "string" }
+      }
+    },
+    "activation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mustMatch", "supportingSignals", "mustNotMatch"],
+      "properties": {
+        "mustMatch": { "type": "array", "items": { "type": "string" } },
+        "supportingSignals": { "type": "array", "items": { "type": "string" } },
+        "mustNotMatch": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["goals", "constraints", "decisionPoints", "references", "scripts"],
+      "properties": {
+        "goals": { "type": "array", "items": { "type": "string" } },
+        "constraints": { "type": "array", "items": { "type": "string" } },
+        "decisionPoints": { "type": "array", "items": { "type": "string" } },
+        "references": { "type": "array", "items": { "type": "string" } },
+        "scripts": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "termination": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["successEvidence", "stopConditions", "escalationConditions"],
+      "properties": {
+        "successEvidence": { "type": "array", "items": { "type": "string" } },
+        "stopConditions": { "type": "array", "items": { "type": "string" } },
+        "escalationConditions": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "compatibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "harnesses",
+        "languages",
+        "frameworks",
+        "versions",
+        "requiredTools",
+        "repositoryScope",
+        "operatingSystems"
+      ],
+      "properties": {
+        "harnesses": { "type": "array", "items": { "type": "string" } },
+        "languages": { "type": "array", "items": { "type": "string" } },
+        "frameworks": { "type": "array", "items": { "type": "string" } },
+        "versions": { "type": "array", "items": { "type": "string" } },
+        "requiredTools": { "type": "array", "items": { "type": "string" } },
+        "repositoryScope": { "type": "array", "items": { "type": "string" } },
+        "operatingSystems": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sourceRuns", "reviewerNotes", "confidence"],
+      "properties": {
+        "sourceRuns": { "type": "array", "items": { "type": "string" } },
+        "reviewerNotes": { "type": "array", "items": { "type": "string" } },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "skill": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "description", "body"],
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "body": { "type": "string" }
+      }
+    }
+  }
+}

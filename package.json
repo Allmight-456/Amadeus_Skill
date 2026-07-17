@@ -1,0 +1,40 @@
+{
+  "name": "amadeus",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Turn verified Codex runs into agent skills that earn their place.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "bootstrap": "npm install && npm run setup",
+    "dev": "concurrently -n server,web -c cyan,magenta \"npm run dev -w @amadeus/server\" \"npm run dev -w @amadeus/web\"",
+    "build": "npm run build -w @amadeus/contracts && npm run build -w @amadeus/server && npm run build -w @amadeus/web",
+    "start": "npm run build && npm run start -w @amadeus/server",
+    "amadeus": "npm run build -w @amadeus/contracts && npm run build -w @amadeus/server && node apps/server/dist/cli.js",
+    "setup": "npm run build && node apps/server/dist/cli.js setup",
+    "demo:replay": "npm run amadeus -- replay",
+    "test": "npm run test -w @amadeus/server && npm run test -w @amadeus/web",
+    "test:e2e": "playwright test",
+    "typecheck": "npm run build -w @amadeus/contracts && npm run typecheck -w @amadeus/server && npm run typecheck -w @amadeus/web",
+    "verify": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.61.1",
+    "concurrently": "^10.0.3",
+    "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": ">=24.18",
+    "npm": ">=12"
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true,
+    "esbuild@0.28.1": true,
+    "onnxruntime-node@1.24.3": true,
+    "protobufjs@7.6.5": true,
+    "sharp@0.34.5": true,
+    "fsevents": false
+  }
+}

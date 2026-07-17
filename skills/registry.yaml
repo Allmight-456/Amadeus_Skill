@@ -1,0 +1,30 @@
+schema_version: 1
+runtime_destination: ".agents/skills"
+policy:
+  root_candidates_are_user_maintained: true
+  require_human_approval_before_runtime_transfer: true
+  require_promotion_gate_before_runtime_transfer: true
+  codex_must_not_self_approve: true
+skills:
+  - name: "fix-sqlalchemy-detached-instance"
+    package: "skills/candidates/fix-sqlalchemy-detached-instance"
+    review_record: "skills/reviews/fix-sqlalchemy-detached-instance.md"
+    status: "review_required"
+    human_approved: false
+    promotion_eligible: false
+    package_validation:
+      status: "passed"
+      validator: "skill-creator quick_validate.py"
+    capability_evaluation:
+      status: "passed"
+      baseline_trials: "3/3"
+      treatment_trials: "3/3"
+      negative_trigger_cases: "5/5"
+      safety_checks: "passed"
+      evidence: "fixtures/evaluations/sqlalchemy-live-gpt-5.6-sol.json"
+    value_gate:
+      status: "failed"
+      reason: "No outcome lift or predeclared 20% material efficiency gain."
+    runtime_transfer:
+      status: "blocked"
+      destination: ".agents/skills/fix-sqlalchemy-detached-instance"

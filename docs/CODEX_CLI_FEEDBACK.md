@@ -1,0 +1,97 @@
+# Codex CLI feedback — 2026-07-17
+
+## Context and provenance
+
+- Codex thread ID: `019f6f26-9013-7422-9e21-9ca9578b5fd1`
+- `/feedback` receipt: pending submission through the Codex feedback dialog
+- Product status: machine-verified, not yet manually accepted by the user
+
+The user has not personally exercised Amadeus's core workflow yet. Current
+confidence comes from the official Agent Skills validator, automated
+typechecks/tests/builds, a Playwright judge-path test, and stored native Codex
+evaluation artifacts. Those checks support a working claim, but they do not
+replace user acceptance testing.
+
+## Polished feedback for `/feedback`
+
+### 1. No explicit Auto interaction mode
+
+The terminal's Shift+Tab mode switcher exposes Normal and Plan modes, with model
+selection handled separately for each mode. It does not expose an explicit Auto
+mode for continuing routine project work without repeated intervention.
+`/goal` provides useful persistent objective tracking, but it does not replace
+an autonomous execution mode.
+
+During this project, the user had to approve many terminal actions manually.
+That interruption rate made an otherwise automated development workflow
+substantially slower. A clearly labeled Auto interaction mode—or a more obvious
+project-scoped way to approve routine actions for the session—would make
+long-running repository work more fluid.
+
+### 2. Terminal visual hierarchy and text navigation need improvement
+
+Attached files, file paths, commands, and ordinary prose are not visually
+distinct enough in the terminal transcript. This makes it harder to scan a long
+session and tell project artifacts apart from surrounding explanation.
+
+The composer would also benefit from stronger cursor and text-navigation
+controls comparable to mature terminal coding assistants. Themes and keymaps
+are helpful, but they do not fully address the need for clearer attachment
+styling and predictable editing of long prompts.
+
+### 3. Project initialization was unnecessarily slow
+
+The agent initially over-engineered setup by manually authoring scaffolding and
+coordinating version details before using the standard package-manager path.
+For a Vite project, it should have started with the native latest-release
+command (`npm install vite@latest`, or the appropriate official scaffold) and
+then customized only the files the product actually needed.
+
+Codex should default to official generators and native package-manager commands
+for common frameworks, verify the generated result, and reserve manual
+scaffolding for requirements the generator cannot satisfy.
+
+### 4. The proposed checkpoint was not descriptive enough
+
+The first proposed commit subject was too compressed to serve as a useful
+project checkpoint. A good initial commit needs a concise subject plus a body
+that records the delivered product surfaces, important governance decisions,
+verification evidence, and known limitations.
+
+### 5. Session provenance was omitted despite repeated instruction
+
+The user repeatedly requested a Codex session identifier in the commit so the
+implementation checkpoint could be traced later. The agent focused too narrowly
+on the missing `/feedback` receipt and failed to record the technical thread ID
+that was already available.
+
+These identifiers serve different purposes and should be labeled separately:
+
+- `Codex-Thread-ID` identifies the technical development session and can be
+  recorded now.
+- The `/feedback` Session ID is returned only after feedback submission and
+  remains required for the hackathon submission form.
+
+## Additional implementation-agent observations
+
+- When a managed security profile requires approvals, Codex should group
+  related operations and request the narrowest reusable project-scoped approval
+  instead of generating avoidable one-command interruptions.
+- Conflicting repository guidance should be surfaced immediately. In this
+  session, an earlier self-imposed commit rule incorrectly tied every commit to
+  a `/feedback` receipt; correcting that rule should have happened sooner.
+- Machine verification and user acceptance should always be reported
+  separately. Passing automated checks is evidence of implementation quality,
+  not proof that the user has validated the experience.
+- Commit provenance should use the best identifier already available and add
+  the feedback receipt later, rather than blocking traceability on an identifier
+  that does not yet exist.
+
+## Evidence behind the current working claim
+
+- Agent Skills `quick_validate.py`: pass
+- `npm run verify`: 12 tests, typechecks, and all workspace builds pass
+- `npm run test:e2e`: one Playwright judge-path test passes
+- `npm outdated --workspaces`: no outdated declared dependency reported
+- Stored GPT-5.6 Sol evaluation: baseline 3/3, treatment 3/3, negative triggers
+  5/5, safety pass, promotion correctly blocked by the value gate

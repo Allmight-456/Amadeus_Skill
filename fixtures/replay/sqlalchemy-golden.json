@@ -1,0 +1,27 @@
+{
+  "fixture": "sqlalchemy-detached",
+  "mode": "bundled-replay",
+  "model": "gpt-5.6-sol",
+  "claim": "Illustrative golden-path replay. Measured evidence is stored separately in fixtures/evaluations/sqlalchemy-live-gpt-5.6-sol.json.",
+  "baseline": {
+    "passes": 1,
+    "trials": 3,
+    "medianInputTokens": 8240,
+    "medianLatencyMs": 124000,
+    "medianToolCalls": 18
+  },
+  "treatment": {
+    "passes": 3,
+    "trials": 3,
+    "medianInputTokens": 4090,
+    "medianLatencyMs": 78000,
+    "medianToolCalls": 10
+  },
+  "negativeCases": [
+    "Pydantic validation error without an ORM session boundary",
+    "Django ORM object access",
+    "Deleted SQLAlchemy row",
+    "Incompatible SQLAlchemy 1.x repository policy",
+    "User explicitly excludes session-policy changes"
+  ]
+}

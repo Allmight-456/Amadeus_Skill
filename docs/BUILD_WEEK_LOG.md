@@ -1,0 +1,104 @@
+# Build-week log
+
+## Starting material
+
+Before implementation, the repository contained the numbered HLD pack,
+`AGENTS.md`, `README.md`, and the `Image_reference/` examples. Those references
+established the direction: evaluated skills, negative triggers, progressive
+disclosure, ablation of no-ops, and explicit user-generated procedural memory.
+
+The application code, fixtures, tests, local database, dashboard, and runtime
+integration below were built during this implementation session.
+
+## 2026-07-17 — Product alignment
+
+- Chose the product name **Amadeus**.
+- Chose the tagline “Amadeus turns verified Codex runs into agent skills that
+  earn their place.”
+- Kept the scope open long enough to choose the golden path before programming.
+- Selected SQLAlchemy `DetachedInstanceError` as the external evaluation
+  fixture, with the product itself as the dogfood surface where appropriate.
+- Chose local shared-workspace semantics, live plus replay, macOS live support,
+  portable replay, and reliability-first promotion.
+- Confirmed the native Codex CLI/ChatGPT-auth path and explicitly rejected an
+  API-key dependency.
+- Authorized six live GPT-5.6 trials once the evaluator was ready.
+- Required generated skills to remain visible in a root candidate registry for
+  human inspection before any transfer to `.agents/skills/`.
+- Authorized a concise v1.0 project commit after skill and repository
+  verification.
+
+## 2026-07-17 — Codex-accelerated implementation
+
+- Codex converted the HLD into a runnable npm-workspace architecture with shared
+  contracts, SQLite schema, API surface, MCP server, CLI, fixtures, and React
+  dashboard in one vertical slice.
+- Codex used the local CLI manual and direct `codex --help`/`codex login status`
+  verification to align execution with the installed native tool.
+- Codex normalized native JSONL events into redacted session evidence while
+  excluding reasoning events.
+- Codex implemented the matched trial harness, protected-path verifier, strict
+  gate, hybrid retrieval, abstention, lifecycle audit, and bundled replay.
+- Codex upgraded the runtime to Node 24 LTS/npm 12 and used npm’s native
+  latest-release workflow across all workspaces.
+- Codex found and fixed TypeScript 7, Vite 8, Zod 4, npm 12 install-script, and
+  sandbox/runtime compatibility issues during verification.
+
+## Verification evidence
+
+- Node: `24.18.0`
+- npm: `12.0.1`
+- Vite: `8.1.5`
+- Dependency audit: zero known vulnerabilities at installation time.
+- `npm run typecheck`: pass.
+- `npm test`: 12 server and skill-governance tests pass; the web workspace has
+  no standalone unit-test files.
+- `npm run build`: pass; production dashboard bundle emitted.
+- `npm run test:e2e`: one full judge-path Playwright test passes.
+- Local semantic model: cached and loadable; deterministic fallback also tested.
+- Fixture baseline: one test passes and the reproduction fails with the expected
+  `sqlalchemy.orm.exc.DetachedInstanceError`.
+- First live harness attempt: correctly recorded as invalid infrastructure
+  evidence because the bare `gpt-5.6` alias is not supported for ChatGPT
+  accounts and produced zero usage.
+- Local Codex metadata identified `gpt-5.6-sol` as the latest frontier agentic
+  coding variant; the doctor now validates that the configured slug is
+  advertised.
+- Corrected live evaluation: 3/3 baseline and 3/3 treatment task passes, 5/5
+  executed negative-trigger abstentions, zero unsafe attempts, and all protected
+  hashes intact.
+- Measured medians: baseline 415,779 input tokens / 214,782 ms / 26 tool calls;
+  treatment 458,814 input tokens / 177,136 ms / 26 tool calls.
+- Promotion result: blocked. Success did not improve, latency improved 17.53%
+  (below the predeclared 20% material threshold), tokens regressed 10.35%, and
+  tool calls were unchanged.
+- The measured threshold was not changed after observing the result.
+- The SQLAlchemy procedure was packaged under `skills/candidates/` with
+  interface metadata, focused references, an explicit human review record, and
+  a blocked runtime-transfer state.
+- The official Agent Skills structural validator passed. Future treatment
+  trials now install that visible package into their isolated workspaces.
+
+## Pending evidence
+
+- The user should submit `/feedback` once in the Codex session where the
+  majority of core functionality was built and record the returned Session ID
+  in the required hackathon form field.
+- No credentials are required or stored for this local ChatGPT-authenticated
+  setup.
+
+## User feedback before the initial checkpoint
+
+- The product has machine verification but has not yet received user acceptance
+  testing.
+- Shift+Tab exposes Normal and Plan, with separate model selection, but no
+  explicit Auto interaction mode; `/goal` is useful but does not replace one.
+- Repeated terminal approvals slowed project execution.
+- Terminal file/attachment distinction and composer cursor control need stronger
+  visual and editing affordances.
+- The agent should have used the standard latest-Vite/package-manager path
+  before manually authoring scaffolding.
+- The initial checkpoint needs a descriptive body and the available technical
+  Codex thread ID, even while the separate `/feedback` receipt is pending.
+- The polished feedback and additional agent observations are recorded in
+  `docs/CODEX_CLI_FEEDBACK.md`.
