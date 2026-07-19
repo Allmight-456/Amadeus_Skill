@@ -1,5 +1,11 @@
 # 4. Retrieval and Memory Design
 
+> **1.1 implementation note:** the current core retrieves active skills with
+> SQLite FTS5, deterministic hashed text similarity, bounded safe regex,
+> compatibility filters, threshold, margin, and abstention. It does not download
+> a transformer embedding model, build an AST index, or retrieve local preview
+> candidates. See `docs/10_IMPLEMENTATION_STATUS.md` for the exact path.
+
 ## The folder can be flat because the search system is not
 
 The exported skill folder is a portability format. It is not the retrieval architecture.

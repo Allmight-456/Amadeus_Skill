@@ -3,7 +3,7 @@ import { z } from "zod";
 export const IdSchema = z.string().min(1);
 export const IsoDateSchema = z.string().datetime();
 
-export const SessionModeSchema = z.enum(["live", "replay"]);
+export const SessionModeSchema = z.enum(["live", "replay", "source"]);
 export const SessionStatusSchema = z.enum([
   "queued",
   "running",
@@ -57,11 +57,41 @@ export const SessionSchema = z.object({
 export const CandidateStatusSchema = z.enum([
   "candidate",
   "review",
+  "reviewed_preview",
   "evaluating",
   "active",
   "rejected",
   "revision_requested",
 ]);
+
+export const ArtifactKindSchema = z.enum([
+  "skill",
+  "script",
+  "skill_with_script",
+  "reference",
+  "episodic",
+]);
+
+export const RegexTargetSchema = z.enum([
+  "task",
+  "error_signature",
+  "changed_path",
+  "changed_symbol",
+  "any",
+]);
+
+export const RegexPatternSchema = z.object({
+  name: z.string().min(1),
+  pattern: z.string().min(1).max(256),
+  flags: z.string().regex(/^[imu]*$/).default("i"),
+  target: RegexTargetSchema.default("any"),
+});
+
+export const CandidateResourceSchema = z.object({
+  path: z.string().min(1),
+  content: z.string(),
+  runtime: z.string().default(""),
+});
 
 export const LifecycleStatusSchema = z.enum([
   "candidate",
@@ -75,6 +105,11 @@ export const LifecycleStatusSchema = z.enum([
 ]);
 
 export const CandidateSkillSpecSchema = z.object({
+  artifact: z.object({
+    kind: ArtifactKindSchema,
+    classificationRationale: z.string(),
+    recommendedBy: z.enum(["heuristic", "gpt-5.6", "human_override"]),
+  }),
   intent: z.object({
     goal: z.string(),
     reusableProblem: z.string(),
@@ -83,6 +118,8 @@ export const CandidateSkillSpecSchema = z.object({
     mustMatch: z.array(z.string()),
     supportingSignals: z.array(z.string()),
     mustNotMatch: z.array(z.string()),
+    regex: z.array(RegexPatternSchema).default([]),
+    antiRegex: z.array(RegexPatternSchema).default([]),
   }),
   execution: z.object({
     goals: z.array(z.string()),
@@ -115,6 +152,28 @@ export const CandidateSkillSpecSchema = z.object({
     description: z.string(),
     body: z.string(),
   }),
+  resources: z
+    .object({
+      references: z.array(CandidateResourceSchema).default([]),
+      scripts: z.array(CandidateResourceSchema).default([]),
+    })
+    .default({ references: [], scripts: [] }),
+  examples: z
+    .object({
+      positive: z.array(z.string()).min(1),
+      negative: z.array(z.string()).min(1),
+    })
+    .default({
+      positive: ["Use this procedure for the verified recurring task."],
+      negative: ["Do not use this procedure for an unrelated task."],
+    }),
+  lint: z
+    .object({
+      warnings: z.array(z.string()).default([]),
+      removedNoOps: z.array(z.string()).default([]),
+      lineCount: z.number().int().nonnegative().default(0),
+    })
+    .default({ warnings: [], removedNoOps: [], lineCount: 0 }),
 });
 
 export const EvalCaseSchema = z.object({
@@ -154,6 +213,7 @@ export const RetrievalQuerySchema = z.object({
   tools: z.array(z.string()).default([]),
   versions: z.record(z.string(), z.string()).default({}),
   changedSymbols: z.array(z.string()).default([]),
+  changedPaths: z.array(z.string()).default([]),
 });
 
 export const RetrievalCandidateSchema = z.object({
@@ -183,6 +243,8 @@ export const RetrievalDecisionSchema = z.object({
 export type Session = z.infer<typeof SessionSchema>;
 export type SessionEvent = z.infer<typeof SessionEventSchema>;
 export type CandidateSkillSpec = z.infer<typeof CandidateSkillSpecSchema>;
+export type ArtifactKind = z.infer<typeof ArtifactKindSchema>;
+export type RegexPattern = z.infer<typeof RegexPatternSchema>;
 export type EvalCase = z.infer<typeof EvalCaseSchema>;
 export type EvalComparison = z.infer<typeof EvalComparisonSchema>;
 export type RetrievalQuery = z.infer<typeof RetrievalQuerySchema>;

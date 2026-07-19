@@ -10,6 +10,8 @@ test-results/
 *.tsbuildinfo
 apps/web/vite.config.js
 apps/web/vite.config.d.ts
+apps/server/dashboard/
+apps/server/assets/
 .DS_Store
 __pycache__/
 .pytest_cache/

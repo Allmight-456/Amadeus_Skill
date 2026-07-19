@@ -3,15 +3,35 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
+    "artifact",
     "intent",
     "activation",
     "execution",
     "termination",
     "compatibility",
     "provenance",
-    "skill"
+    "skill",
+    "resources",
+    "examples",
+    "lint"
   ],
   "properties": {
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "classificationRationale", "recommendedBy"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["skill", "script", "skill_with_script", "reference", "episodic"]
+        },
+        "classificationRationale": { "type": "string" },
+        "recommendedBy": {
+          "type": "string",
+          "enum": ["heuristic", "gpt-5.6", "human_override"]
+        }
+      }
+    },
     "intent": {
       "type": "object",
       "additionalProperties": false,
@@ -24,11 +44,25 @@
     "activation": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["mustMatch", "supportingSignals", "mustNotMatch"],
+      "required": [
+        "mustMatch",
+        "supportingSignals",
+        "mustNotMatch",
+        "regex",
+        "antiRegex"
+      ],
       "properties": {
         "mustMatch": { "type": "array", "items": { "type": "string" } },
         "supportingSignals": { "type": "array", "items": { "type": "string" } },
-        "mustNotMatch": { "type": "array", "items": { "type": "string" } }
+        "mustNotMatch": { "type": "array", "items": { "type": "string" } },
+        "regex": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/regexPattern" }
+        },
+        "antiRegex": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/regexPattern" }
+        }
       }
     },
     "execution": {
@@ -93,6 +127,74 @@
         "name": { "type": "string" },
         "description": { "type": "string" },
         "body": { "type": "string" }
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["references", "scripts"],
+      "properties": {
+        "references": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/resource" }
+        },
+        "scripts": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/resource" }
+        }
+      }
+    },
+    "examples": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["positive", "negative"],
+      "properties": {
+        "positive": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" }
+        },
+        "negative": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "lint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["warnings", "removedNoOps", "lineCount"],
+      "properties": {
+        "warnings": { "type": "array", "items": { "type": "string" } },
+        "removedNoOps": { "type": "array", "items": { "type": "string" } },
+        "lineCount": { "type": "integer", "minimum": 0 }
+      }
+    }
+  },
+  "$defs": {
+    "regexPattern": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "pattern", "flags", "target"],
+      "properties": {
+        "name": { "type": "string" },
+        "pattern": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "flags": { "type": "string", "pattern": "^[imu]*$" },
+        "target": {
+          "type": "string",
+          "enum": ["task", "error_signature", "changed_path", "changed_symbol", "any"]
+        }
+      }
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "content", "runtime"],
+      "properties": {
+        "path": { "type": "string" },
+        "content": { "type": "string" },
+        "runtime": { "type": "string" }
       }
     }
   }

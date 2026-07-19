@@ -23,6 +23,9 @@ title for Amadeus.
 - Strip `OPENAI_API_KEY` and `CODEX_API_KEY` from every Codex child process.
 - Use the GPT-5.6 family through the locally advertised coding slug
   `codex exec -m gpt-5.6-sol`.
+- Keep capture and execution behind a harness adapter. Codex is the first
+  adapter; future Claude Code or other adapters must reuse the same redaction,
+  candidate, registry, retrieval, and governance contracts.
 - Keep deterministic replay available when Codex, network access, or allowance
   is unavailable.
 - macOS is the supported live-demo host; replay and the local web app should
@@ -32,6 +35,8 @@ title for Amadeus.
 
 - Capture is opt-in and session-scoped.
 - Distillation requires verified resolution evidence.
+- Skill or script creation is always invoked and confirmed by a human; never
+  infer approval from a successful run.
 - A model-generated candidate never activates automatically.
 - Every promotion requires named human approval and rationale.
 - Every promotion uses matched skill-enabled and skill-disabled trials.
@@ -72,6 +77,9 @@ performance. Label them clearly until real stored trial artifacts exist.
 - Make descriptions precise about both triggers and anti-triggers.
 - Describe goals, constraints, decision points, termination, and escalation.
 - Put exact deterministic procedures in scripts.
+- Classify stable mechanical work as a script, contextual judgment as a skill,
+  and mixed work as a skill with a focused script. A human may override the
+  recommendation before generation.
 - Keep references shallow and avoid duplicating them in the body.
 - Remove generic advice and no-ops through evaluation and ablation.
 - Keep eval data outside the exported skill package.
@@ -85,14 +93,25 @@ performance. Label them clearly until real stored trial artifacts exist.
   project reason.
 - Group related approval-requiring actions and request narrow reusable command
   scopes when the security policy permits them.
-- Keep the default setup local: TypeScript, React, Fastify, SQLite/FTS5, a
-  workspace-cached quantized embedding model, and deterministic fallback.
+- Keep the default setup local: TypeScript, React, Fastify, native
+  `node:sqlite`/FTS5, safe regex matching, and deterministic hashed retrieval.
+- Python, `uv`, SQLAlchemy, and pytest are not core runtime dependencies. They
+  may remain only in clearly labeled optional or archived fixture evidence.
 - Use current compatible dependency releases; do not pin older versions merely
   to avoid updating the supported runtime.
-- Run `npm run verify` and `npm run test:e2e` before handoff.
+- Run `npm run verify` before handoff. Keep it to the focused core suite; do
+  not add or run browser E2E or live matched evaluations unless the user asks.
+- Keep user acceptance manual and give the user the exact commands and expected
+  outputs for each workflow being handed off.
 - Distinguish machine verification from user acceptance testing in every
   readiness claim.
+- After an interruption or context compaction, provide a user-visible recovery
+  summary covering the prior objective, completed/partial/pending features,
+  changed files, runnable commands, verification evidence, limitations, and
+  next actions.
 - Keep `README.md`, this file, the decision log, and the build-week log current.
+- Add a dated implementation/CLI feedback note to
+  `docs/CODEX_CLI_FEEDBACK.md` for every development session.
 - Record deviations from the HLD before implementing them.
 - Do not mutate Devpost content or submit the project unless explicitly asked.
 

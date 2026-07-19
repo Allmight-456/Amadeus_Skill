@@ -28,7 +28,7 @@ hackathon vertical slice. The earlier documents use the working title
 
 ## ADR-003 — Local semantic retrieval with deterministic fallback
 
-- **Status:** accepted
+- **Status:** superseded by ADR-013 for the 1.1 core
 - **Decision:** cache the current quantized
   `onnx-community/all-MiniLM-L6-v2-ONNX` embedding model inside
   `.amadeus/models`; combine semantic, lexical, error, structural,
@@ -47,7 +47,7 @@ hackathon vertical slice. The earlier documents use the working title
 
 ## ADR-005 — Live evidence plus portable replay
 
-- **Status:** accepted
+- **Status:** archived evidence; not part of the 1.1 default workflow
 - **Decision:** support six isolated live GPT-5.6 trials and a deterministic
   bundled replay.
 - **Evidence rule:** replay metrics remain labeled illustrative until replaced
@@ -96,3 +96,108 @@ hackathon vertical slice. The earlier documents use the working title
 - **Evaluation behavior:** treatment trials copy the visible candidate package
   into an isolated ignored repository so the package can be tested without
   activating it in the root project.
+
+## ADR-010 — One npm package with project-local state
+
+- **Status:** accepted and implemented in 1.1
+- **Decision:** distribute the local CLI, MCP server, API, dashboard, and schema
+  as one public-ready package named `@amadeus/cli`. Keep the repository root
+  private because it is only the development workspace.
+- **Project layout:** initialization places operational state in the target
+  repository: `.amadeus/amadeus.db`, `amadeus.config.json`,
+  `.codex/config.toml`, `skills/candidates/`, `scripts/candidates/`,
+  `skills/reviews/`, and `skills/registry.yaml`.
+- **Why:** capture, native harness authentication, local files, and generated
+  previews must stay beside the developer's repository. A user should be able
+  to add Amadeus as one dev dependency instead of cloning this monorepo.
+- **Validation:** the package tarball contains three executable bundles,
+  dashboard assets, and the schema; a fresh tarball install and `amadeus init`
+  passed. Publishing automation and the registry release remain pending.
+
+## ADR-011 — Native Node SQLite; Python is fixture-only
+
+- **Status:** accepted and implemented in 1.1
+- **Decision:** use Node 24's built-in `node:sqlite` with SQLite FTS5. Remove
+  `better-sqlite3`, Python, `uv`, and SQLAlchemy from the core runtime and
+  standard setup.
+- **Why:** Amadeus is a TypeScript application and needs no Python bridge for
+  local persistence.
+- **Boundary:** `fixtures/sqlalchemy-detached/` and its stored evaluation remain
+  archived evidence for a Python-specific task. Python is needed only if a
+  person explicitly chooses to rerun that fixture; Amadeus itself does not use
+  SQLAlchemy.
+
+## ADR-012 — Human-invoked, human-confirmed preview creation
+
+- **Status:** accepted and implemented in 1.1
+- **Decision:** candidate generation starts only through `amadeus skill create`
+  or the equivalent dashboard form. It requires a source, artifact choice,
+  reviewer name, rationale, and explicit confirmation that the outcome is
+  valid.
+- **Resolution evidence:** in this workflow, the human confirmation and
+  rationale are recorded as the source resolution evidence. A successful
+  captured process alone is not approval.
+- **Artifact boundary:** a transparent heuristic recommends a script for stable
+  mechanical work, a skill for contextual judgment, or a skill with a script
+  for mixed work. The human may override it before generation.
+- **Safety:** output is stored as `reviewed_preview`; it is excluded from active
+  retrieval and never copied to `.agents/skills/`. Duplicate source/kind calls
+  return the existing candidate unless `--new-version` is explicit.
+- **Authoring rules:** remove known no-ops and duplicate lines, validate trigger
+  and anti-trigger regexes, require examples through the schema, reject more
+  than 500 body lines, and warn above the 120-line target.
+
+## ADR-013 — FTS5, safe regex, and deterministic hashing in core retrieval
+
+- **Status:** accepted and implemented in 1.1
+- **Decision:** remove the downloadable transformer model from the core and use
+  SQLite FTS5, deterministic hashed n-gram similarity, safe regex signals, hard
+  compatibility filters, stored outcomes, threshold, margin, and abstention.
+- **Regex scope:** candidate triggers can target task text, error signature,
+  changed paths, or changed symbols. Project redaction also accepts custom
+  patterns.
+- **Regex guardrail:** patterns are limited to 256 characters and `i`, `m`, or
+  `u` flags. Lookarounds, named groups, backreferences, nested repetition, and
+  stacked repetition are rejected.
+- **Why:** this is install-light, deterministic, offline, and easier to debug.
+  A stronger local or hosted embedding service can be added later behind the
+  same retrieval contract if measurement justifies it.
+
+## ADR-014 — Harness adapter boundary, Codex first
+
+- **Status:** accepted; Codex adapter implemented, other adapters pending
+- **Decision:** live execution goes through a small `HarnessAdapter` contract
+  for doctor and run/event behavior.
+- **Why:** Claude Code or another harness should add an adapter rather than fork
+  storage, redaction, authoring, retrieval, MCP, dashboard, and governance.
+- **Claim boundary:** this architecture makes future integration practical; it
+  does not mean non-Codex harnesses work today.
+
+## ADR-015 — Focused core verification and manual user acceptance
+
+- **Status:** accepted and implemented in 1.1
+- **Decision:** remove Playwright/E2E from the repository and remove the live
+  evaluator from the default product surface. `npm run verify` builds and runs
+  four focused tests: SQLite/FTS5, redaction, safe regex, and preview retrieval
+  exclusion.
+- **Release check:** keep a separate `npm run package:smoke` for a clean
+  tarball install and initialization.
+- **Why:** development should prioritize the working capture-to-preview path,
+  token cost, and direct user feedback. Browser automation and configurable
+  matched evaluation can return after the user accepts the core workflow.
+- **Claim boundary:** archived live evaluation evidence is preserved, but no
+  current candidate can become active until a future explicit evaluation and
+  human promotion workflow is implemented.
+
+## ADR-016 — Local first, governed enterprise sharing later
+
+- **Status:** accepted direction; not implemented
+- **Decision:** keep raw capture and generation local now. A later enterprise
+  service may synchronize approved packages, versions, retrieval metadata,
+  outcomes, and audit records to a tenant-isolated shared store.
+- **Expected value:** a procedure approved once can be reused across a team,
+  reducing repeated discovery and context tokens while accumulating outcome
+  evidence.
+- **Required design before implementation:** identity, tenancy, encryption,
+  retention, offline/conflict handling, organizational approval, package
+  signing, deletion, and a clear prohibition on syncing model reasoning.

@@ -100,5 +100,71 @@ integration below were built during this implementation session.
   before manually authoring scaffolding.
 - The initial checkpoint needs a descriptive body and the available technical
   Codex thread ID, even while the separate `/feedback` receipt is pending.
+- After interruption or context compaction, the user did not receive a complete
+  feature-status handoff even though Codex retained enough internal state to
+  continue. Recovery should explicitly report completed, partial, deferred, and
+  pending scope together with commands and verification evidence.
 - The polished feedback and additional agent observations are recorded in
   `docs/CODEX_CLI_FEEDBACK.md`.
+- The post-interruption implementation matrix, runnable commands, limitations,
+  and distribution plan are recorded in `docs/10_IMPLEMENTATION_STATUS.md`.
+
+## 2026-07-19 — Lightweight local product reset
+
+### Human decisions
+
+- Prioritize hands-on capture and candidate creation over more E2E or live
+  evaluation work.
+- Package Amadeus as one easy-to-add npm development dependency.
+- Keep creation human-invoked and human-confirmed; never generate or activate a
+  skill merely because a run completed.
+- Distinguish contextual skills from deterministic scripts and keep exact
+  mechanical procedures out of `SKILL.md` prose.
+- Keep all current state and candidate packages inside the target repository;
+  consider a governed shared database only as a later enterprise capability.
+- Keep Codex as the first harness while making future Claude Code and other
+  adapters an explicit architecture requirement.
+- Require a feedback note for every implementation session.
+
+### Codex-accelerated implementation
+
+- Replaced `better-sqlite3` and the Python-oriented setup path with Node 24's
+  native `node:sqlite` and FTS5.
+- Turned `@amadeus/cli` into a single-package CLI/MCP/API/dashboard artifact,
+  bundled its private contracts, removed source-checkout path assumptions, and
+  validated a clean tarball install.
+- Added project-local initialization for `.amadeus`, config, `.gitignore`, and
+  project-scoped Codex stdio MCP registration.
+- Added a harness adapter boundary with the native Codex implementation first.
+- Added human-invoked candidate creation from a captured session or local file,
+  transparent skill/script classification, human override, reviewer/rationale
+  capture, resolution evidence, schema-constrained Codex generation, no-op
+  removal, compactness checks, and local preview packages.
+- Expanded retrieval and redaction regex support with bounded safe-regex
+  validation; removed the transformer download from the core retrieval path.
+- Wired current creation/classification/review state into the dashboard.
+- Removed Playwright/E2E and the live evaluator from the active/default product
+  surface; retained only archived labeled evidence.
+
+### Verification evidence
+
+- `npm run build`: passed with clean bundled server entrypoints and compiled
+  dashboard.
+- npm tarball audit: only CLI/MCP/API bundles, dashboard, schema, maps, and
+  package metadata included; no stale tests or private workspace dependency.
+- `npm run package:smoke`: passed a fresh tarball installation, `amadeus init`,
+  Node SQLite creation, and project MCP configuration.
+- Production dashboard/API: health request passed; dashboard loaded and was
+  visually inspected.
+- `npm run typecheck`: passed for contracts, server, and dashboard.
+- `npm run verify`: passed; all builds and four focused core tests succeeded.
+- Manual owner acceptance remains pending; no Playwright/E2E or live
+  candidate-generation acceptance was run.
+
+### Deliberate limitations
+
+- The npm package has not been published.
+- Only the Codex harness adapter works.
+- New candidates stop at `reviewed_preview`; promotion/evaluation is deferred.
+- Enterprise sharing, identity, encryption, and sync are design work, not
+  implemented claims.

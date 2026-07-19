@@ -1,12 +1,16 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import cors from "@fastify/cors";
 import fastifyStatic from "@fastify/static";
 import Fastify from "fastify";
 import {
+  ArtifactKindSchema,
   LifecycleStatusSchema,
   RetrievalQuerySchema,
 } from "@amadeus/contracts";
+import {
+  classifyCandidateSource,
+  createReviewedCandidate,
+} from "./candidate-authoring.js";
 import {
   addCandidateComment,
   appendSessionEvent,
@@ -22,19 +26,17 @@ import {
   promoteCandidate,
   recordAudit,
 } from "./db.js";
-import { WEB_DIST } from "./config.js";
+import { getProjectRoot, getRuntimePaths } from "./config.js";
 import { doctorCodex } from "./codex.js";
-import { distillSession } from "./distillation.js";
-import { runLiveEvaluation, runReplayEvaluation } from "./evaluation.js";
 import { subscribeToSession } from "./events.js";
 import { transitionSkill } from "./lifecycle.js";
+import { projectMcpConfigured } from "./project-init.js";
 import { replayGoldenPath } from "./replay.js";
 import { searchProcedures } from "./retrieval.js";
 import { startLiveSession } from "./session-runner.js";
 
 export async function buildServer() {
   const app = Fastify({ logger: process.env.NODE_ENV !== "test" });
-  await app.register(cors, { origin: true });
 
   app.get("/api/health", async () => ({
     status: "ok",
@@ -42,7 +44,9 @@ export async function buildServer() {
     tagline:
       "Amadeus turns verified Codex runs into agent skills that earn their place.",
     codex: doctorCodex(),
-    storage: "sqlite",
+    projectRoot: getProjectRoot(),
+    storage: "node:sqlite + FTS5",
+    mcpConfigured: projectMcpConfigured(),
     apiKeyUsed: false,
   }));
 
@@ -136,26 +140,73 @@ export async function buildServer() {
     },
   );
 
-  app.post<{ Params: { id: string } }>(
-    "/api/sessions/:id/distill",
-    async (request, reply) => {
-      try {
-        return reply
-          .code(202)
-          .send({ candidateId: await distillSession(request.params.id) });
-      } catch (error) {
-        return reply.code(400).send({
-          error: error instanceof Error ? error.message : String(error),
-        });
-      }
-    },
-  );
-
   app.post("/api/replay", async (_request, reply) =>
     reply.code(202).send({ sessionId: await replayGoldenPath() }),
   );
 
   app.get("/api/candidates", async () => listCandidates());
+  app.post<{
+    Body: {
+      sessionId?: string;
+      filePath?: string;
+    };
+  }>("/api/candidates/classify", async (request, reply) => {
+    try {
+      if (Boolean(request.body?.sessionId) === Boolean(request.body?.filePath)) {
+        return reply
+          .code(400)
+          .send({ error: "Choose exactly one source." });
+      }
+      const source = request.body.sessionId
+        ? ({ type: "session", sessionId: request.body.sessionId } as const)
+        : ({ type: "file", filePath: request.body.filePath ?? "" } as const);
+      return classifyCandidateSource(source);
+    } catch (error) {
+      return reply.code(400).send({
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+  app.post<{
+    Body: {
+      sessionId?: string;
+      filePath?: string;
+      artifactKind?: string;
+      reviewer?: string;
+      rationale?: string;
+      confirmed?: boolean;
+      newVersion?: boolean;
+    };
+  }>("/api/candidates/create", async (request, reply) => {
+    try {
+      if (Boolean(request.body?.sessionId) === Boolean(request.body?.filePath)) {
+        return reply
+          .code(400)
+          .send({ error: "Choose exactly one source." });
+      }
+      const source = request.body.sessionId
+        ? ({ type: "session", sessionId: request.body.sessionId } as const)
+        : ({ type: "file", filePath: request.body.filePath ?? "" } as const);
+      const recommendation = classifyCandidateSource(source);
+      const artifactKind = ArtifactKindSchema.parse(
+        request.body.artifactKind ?? recommendation.kind,
+      );
+      const result = await createReviewedCandidate({
+        source,
+        artifactKind,
+        recommendation,
+        reviewer: request.body.reviewer ?? "",
+        rationale: request.body.rationale ?? "",
+        confirmed: request.body.confirmed === true,
+        newVersion: request.body.newVersion === true,
+      });
+      return reply.code(result.created ? 201 : 200).send(result);
+    } catch (error) {
+      return reply.code(400).send({
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
   app.get<{ Params: { id: string } }>(
     "/api/candidates/:id",
     async (request, reply) => {
@@ -181,26 +232,6 @@ export async function buildServer() {
       request.body.body,
     );
     return reply.code(201).send({ ok: true });
-  });
-
-  app.post<{
-    Params: { id: string };
-    Body: { mode?: "replay" | "live"; confirmCreditUse?: boolean };
-  }>("/api/candidates/:id/evaluate", async (request, reply) => {
-    try {
-      const evaluationId =
-        request.body?.mode === "live"
-          ? await runLiveEvaluation({
-              candidateId: request.params.id,
-              confirmCreditUse: request.body.confirmCreditUse === true,
-            })
-          : await runReplayEvaluation(request.params.id);
-      return reply.code(202).send({ evaluationId });
-    } catch (error) {
-      return reply.code(400).send({
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
   });
 
   app.get("/api/evaluations", async () => listEvaluations());
@@ -264,9 +295,10 @@ export async function buildServer() {
     }
   });
 
-  if (existsSync(WEB_DIST)) {
+  const webDist = getRuntimePaths().webDist;
+  if (existsSync(webDist)) {
     await app.register(fastifyStatic, {
-      root: WEB_DIST,
+      root: webDist,
       wildcard: false,
     });
     app.setNotFoundHandler((_request, reply) =>

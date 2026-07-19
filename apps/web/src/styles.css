@@ -34,7 +34,8 @@ body {
 
 button,
 input,
-textarea {
+textarea,
+select {
   font: inherit;
 }
 
@@ -1010,6 +1011,11 @@ input {
   padding: 0 10px;
 }
 
+select {
+  height: 33px;
+  padding: 0 10px;
+}
+
 textarea {
   min-height: 75px;
   padding: 9px 10px;
@@ -1018,8 +1024,76 @@ textarea {
 }
 
 input:focus,
-textarea:focus {
+textarea:focus,
+select:focus {
   border-color: #46725f;
+}
+
+.candidate-create {
+  margin-bottom: 20px;
+}
+
+.candidate-source-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0;
+}
+
+.candidate-source-tabs button {
+  padding: 7px 10px;
+  border: 1px solid #23312c;
+  border-radius: 6px;
+  color: #81928b;
+  background: #0a110f;
+}
+
+.candidate-source-tabs button.active {
+  border-color: rgba(116, 226, 193, 0.35);
+  color: var(--green);
+  background: rgba(116, 226, 193, 0.07);
+}
+
+.classification-row {
+  display: grid;
+  grid-template-columns: 1.4fr 0.6fr;
+  gap: 14px;
+  align-items: end;
+  margin: 12px 0;
+  padding: 11px;
+  border: 1px solid #20312b;
+  border-radius: 7px;
+  background: #0a120f;
+}
+
+.classification-row strong {
+  color: var(--green);
+  font-size: 10px;
+}
+
+.classification-row p {
+  margin: 4px 0 0;
+  color: #74857e;
+  font-size: 8px;
+}
+
+.candidate-rationale {
+  margin-top: 10px;
+}
+
+.candidate-create-actions {
+  display: flex;
+  gap: 7px;
+}
+
+.preview-boundary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid rgba(243, 188, 109, 0.25);
+  border-radius: 6px;
+  color: var(--amber);
+  font: 500 8px "DM Mono", monospace;
 }
 
 .consent-row {

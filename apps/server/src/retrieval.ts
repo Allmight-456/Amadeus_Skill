@@ -10,10 +10,9 @@ import {
   saveRetrieval,
 } from "./db.js";
 import { cosineSimilarity, embedText } from "./embeddings.js";
+import { loadProjectConfig } from "./project-config.js";
+import { matchesRetrievalPattern } from "./safe-regex.js";
 import { clamp, id, tokenize } from "./utils.js";
-
-const THRESHOLD = 0.72;
-const MARGIN = 0.1;
 
 export async function searchProcedures(
   query: RetrievalQuery,
@@ -48,6 +47,7 @@ async function rankProcedures(
   skills: ReturnType<typeof listActiveSkillVersions>,
   persist: boolean,
 ): Promise<RetrievalDecision> {
+  const retrievalConfig = loadProjectConfig().retrieval;
   const canonicalQuery = canonicalize(query);
   const queryEmbedding = await embedText(canonicalQuery);
   const ftsScores = lexicalFtsScores(query);
@@ -69,6 +69,7 @@ async function rankProcedures(
       query.task,
       query.errorSignature,
       ...query.frameworks,
+      ...query.changedPaths,
       ...query.changedSymbols,
     ]
       .join(" ")
@@ -103,6 +104,11 @@ async function rankProcedures(
     )
       ? 1
       : 0;
+    const regexMatch = skill.spec.activation.regex.some((pattern) =>
+      matchesRetrievalPattern(pattern, query),
+    )
+      ? 1
+      : 0;
     const stalenessRisk = 0;
     const scopeConflict = excludedReasons.some((reason) =>
       reason.includes("scope"),
@@ -112,13 +118,14 @@ async function rankProcedures(
     const score = excluded
       ? 0
       : clamp(
-          0.24 * semantic +
-            0.18 * lexical +
-            0.18 * errorSignature +
-            0.12 * structural +
+          0.18 * semantic +
+            0.16 * lexical +
+            0.14 * errorSignature +
+            0.18 * regexMatch +
+            0.08 * structural +
             0.1 * environmentCompatibility +
-            0.1 * historicalSuccess +
-            0.08 * measuredLift -
+            0.08 * historicalSuccess +
+            0.06 * measuredLift -
             0.22 * antiTrigger -
             0.14 * stalenessRisk -
             0.12 * scopeConflict,
@@ -127,6 +134,7 @@ async function rankProcedures(
       ? excludedReasons
       : [
           ...(exactError ? ["Exact normalized error-signature match"] : []),
+          ...(regexMatch > 0 ? ["Safe regex trigger matched"] : []),
           ...(lexical > 0.25 ? ["Strong lexical trigger overlap"] : []),
           ...(semantic > 0.7 ? ["Strong semantic procedure similarity"] : []),
           ...(antiTrigger > 0 ? ["Anti-trigger matched"] : []),
@@ -147,6 +155,7 @@ async function rankProcedures(
         environmentCompatibility,
         historicalSuccess: Number(historicalSuccess.toFixed(4)),
         measuredLift: Number(measuredLift.toFixed(4)),
+        regexMatch,
         antiTrigger,
         stalenessRisk,
         scopeConflict,
@@ -158,9 +167,12 @@ async function rankProcedures(
   candidates.sort((left, right) => right.score - left.score);
   const first = candidates[0];
   const second = candidates[1];
-  const clearsThreshold = Boolean(first && first.score >= THRESHOLD);
+  const clearsThreshold = Boolean(
+    first && first.score >= retrievalConfig.threshold,
+  );
   const clearsMargin = Boolean(
-    first && (!second || first.score - second.score >= MARGIN),
+    first &&
+      (!second || first.score - second.score >= retrievalConfig.margin),
   );
   const selected = clearsThreshold && clearsMargin ? first : undefined;
   if (selected) selected.selected = true;
@@ -173,14 +185,14 @@ async function rankProcedures(
     mode: queryEmbedding.semantic
       ? "local-semantic"
       : "deterministic-fallback",
-    threshold: THRESHOLD,
-    margin: MARGIN,
+    threshold: retrievalConfig.threshold,
+    margin: retrievalConfig.margin,
     canonicalQuery,
     candidates,
     explanation: abstained
       ? !clearsThreshold
-        ? `Abstained because the top score did not clear ${THRESHOLD}.`
-        : `Abstained because the top candidate did not clear the ${MARGIN} margin.`
+        ? `Abstained because the top score did not clear ${retrievalConfig.threshold}.`
+        : `Abstained because the top candidate did not clear the ${retrievalConfig.margin} margin.`
       : `Selected ${selected.name} after compatibility filters and hybrid reranking.`,
   };
   if (persist) saveRetrieval(query, decision);
@@ -189,6 +201,11 @@ async function rankProcedures(
 
 function hardFilter(query: RetrievalQuery, spec: CandidateSkillSpec): string[] {
   const reasons: string[] = [];
+  for (const pattern of spec.activation.antiRegex) {
+    if (matchesRetrievalPattern(pattern, query)) {
+      reasons.push(`Anti-trigger regex matched: ${pattern.name}`);
+    }
+  }
   if (
     spec.compatibility.harnesses.length > 0 &&
     !spec.compatibility.harnesses.includes(query.harness)
@@ -250,6 +267,8 @@ function canonicalize(query: RetrievalQuery): string {
     query.errorSignature,
     query.language,
     query.frameworks.join(", "),
+    query.changedPaths.join(", "),
+    query.changedSymbols.join(", "),
     versions,
   ]
     .filter(Boolean)

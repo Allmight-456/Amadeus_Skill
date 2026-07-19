@@ -14,10 +14,17 @@ import {
   listSkills,
   recordAudit,
 } from "./db.js";
+import { configureProjectRoot } from "./config.js";
 import { searchProcedures } from "./retrieval.js";
 
+const projectArgument = process.argv.indexOf("--project");
+const projectPath = process.argv[projectArgument + 1];
+if (projectArgument >= 0 && projectPath) {
+  configureProjectRoot(projectPath);
+}
+
 const server = new Server(
-  { name: "amadeus", version: "1.0.0" },
+  { name: "amadeus", version: "1.1.0" },
   {
     capabilities: { tools: {} },
     instructions:
@@ -43,6 +50,7 @@ const tools = [
         tools: { type: "array", items: { type: "string" } },
         versions: { type: "object", additionalProperties: { type: "string" } },
         changedSymbols: { type: "array", items: { type: "string" } },
+        changedPaths: { type: "array", items: { type: "string" } },
       },
     },
   },

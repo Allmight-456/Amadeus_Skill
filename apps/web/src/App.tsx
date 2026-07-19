@@ -50,6 +50,8 @@ type Health = {
     messages: string[];
   };
   storage: string;
+  projectRoot: string;
+  mcpConfigured: boolean;
   apiKeyUsed: boolean;
 };
 
@@ -68,7 +70,7 @@ type Session = {
   id: string;
   task: string;
   repoPath: string;
-  mode: "live" | "replay";
+  mode: "live" | "replay" | "source";
   status: string;
   model: string;
   summary: string;
@@ -85,11 +87,28 @@ type Member = {
 };
 
 type SkillSpec = {
+  artifact: {
+    kind: "skill" | "script" | "skill_with_script" | "reference" | "episodic";
+    classificationRationale: string;
+    recommendedBy: string;
+  };
   intent: { goal: string; reusableProblem: string };
   activation: {
     mustMatch: string[];
     supportingSignals: string[];
     mustNotMatch: string[];
+    regex: Array<{
+      name: string;
+      pattern: string;
+      flags: string;
+      target: string;
+    }>;
+    antiRegex: Array<{
+      name: string;
+      pattern: string;
+      flags: string;
+      target: string;
+    }>;
   };
   execution: {
     goals: string[];
@@ -113,6 +132,8 @@ type SkillSpec = {
     confidence: number;
   };
   skill: { name: string; description: string; body: string };
+  examples: { positive: string[]; negative: string[] };
+  lint: { warnings: string[]; removedNoOps: string[]; lineCount: number };
 };
 
 type Candidate = {
@@ -125,6 +146,9 @@ type Candidate = {
   spec: SkillSpec;
   evalPlan: Record<string, unknown>;
   reviewerId: string | null;
+  reviewRationale: string | null;
+  artifactKind: string;
+  packagePath: string | null;
   reviewedAt: string | null;
   createdAt: string;
 };
@@ -233,7 +257,7 @@ const nav: Array<{
   { id: "overview", label: "Overview", icon: CircleGauge },
   { id: "sessions", label: "Live Sessions", icon: Activity },
   { id: "candidates", label: "Candidate Review", icon: FileCheck2 },
-  { id: "evaluations", label: "Evaluation Runs", icon: GitCompareArrows },
+  { id: "evaluations", label: "Archived Evidence", icon: GitCompareArrows },
   { id: "skills", label: "Skill Registry", icon: Layers3 },
 ];
 
@@ -263,19 +287,6 @@ export function App() {
       setLoading(false);
     });
   }, [refresh]);
-
-  const runReplay = async () => {
-    setNotice("Replaying the verified golden path…");
-    const response = await fetch(`${API}/api/replay`, { method: "POST" });
-    const result = (await response.json()) as { sessionId?: string; error?: string };
-    if (!response.ok) {
-      setNotice(result.error ?? "Replay failed");
-      return;
-    }
-    await refresh();
-    setView("sessions");
-    setNotice("Replay completed without network or Codex credit usage.");
-  };
 
   if (loading) return <LoadingScreen />;
   if (!dashboard || !health) {
@@ -338,6 +349,9 @@ export function App() {
             <span>{health.codex.liveReady ? "Codex connected" : "Replay mode"}</span>
           </div>
           <small>{health.codex.version ?? "CLI unavailable"}</small>
+          <small>
+            MCP {health.mcpConfigured ? "configured" : "needs `amadeus init`"}
+          </small>
           <small>No API key · local only</small>
         </div>
         <button className="side-help">
@@ -363,9 +377,9 @@ export function App() {
               <RefreshCw size={16} />
             </button>
             <MemberStack members={dashboard.members} />
-            <button className="primary small" onClick={() => void runReplay()}>
-              <Play size={15} />
-              Replay demo
+            <button className="primary small" onClick={() => setView("candidates")}>
+              <FileCheck2 size={15} />
+              Create candidate
             </button>
           </div>
         </header>
@@ -381,7 +395,7 @@ export function App() {
 
         <section className="page">
           {view === "overview" && (
-            <Overview dashboard={dashboard} setView={setView} runReplay={runReplay} />
+            <Overview dashboard={dashboard} setView={setView} />
           )}
           {view === "sessions" && (
             <Sessions
@@ -426,7 +440,7 @@ function pageTitle(view: View): string {
     overview: "What did the agent actually learn?",
     sessions: "Evidence, not terminal surveillance",
     candidates: "Human review before procedural memory",
-    evaluations: "Did the skill cause an improvement?",
+    evaluations: "Historical evaluation evidence",
     skills: "Only proven procedures stay active",
   }[view];
 }
@@ -462,11 +476,9 @@ function MemberStack({ members }: { members: Member[] }) {
 function Overview({
   dashboard,
   setView,
-  runReplay,
 }: {
   dashboard: Dashboard;
   setView: (view: View) => void;
-  runReplay: () => Promise<void>;
 }) {
   const evaluation = dashboard.evaluations[0];
   const liveEvidence = dashboard.summary.evidenceMode.startsWith("live-");
@@ -480,23 +492,23 @@ function Overview({
             <span className="pulse" /> LOCAL TEAM WORKSPACE
           </div>
           <h2>
-            Skills should not accumulate.
+            Capture once. Keep only
             <br />
-            <span>They should earn permanence.</span>
+            <span>human-reviewed procedure.</span>
           </h2>
           <p>
-            Amadeus turns verified Codex runs into compact Agent Skills, then
-            proves their value against a no-skill baseline before activation.
+            Amadeus captures an opted-in Codex run, distinguishes flexible
+            skills from deterministic scripts, and saves a compact local preview.
           </p>
         </div>
         <div className="hero-actions">
-          <button className="primary" onClick={() => void runReplay()}>
-            <Play size={16} /> Replay golden path
+          <button className="primary" onClick={() => setView("candidates")}>
+            <FileCheck2 size={16} /> Create candidate
           </button>
           <button className="secondary" onClick={() => setView("sessions")}>
             Inspect evidence <ArrowRight size={15} />
           </button>
-          <small>No network · No credits · deterministic</small>
+          <small>Human invoked · local preview · no automatic activation</small>
         </div>
       </div>
 
@@ -952,10 +964,9 @@ function Candidates({
   const candidate = candidates[0];
   const session = sessions.find((value) => value.id === candidate?.sessionId);
   const [comment, setComment] = useState("");
-  if (!candidate) return <div className="empty-state">No candidates yet.</div>;
 
   const addComment = async () => {
-    if (!comment.trim()) return;
+    if (!candidate || !comment.trim()) return;
     await fetch(`${API}/api/candidates/${candidate.id}/comments`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -968,6 +979,18 @@ function Candidates({
 
   return (
     <>
+      <CandidateCreatePanel
+        sessions={sessions}
+        defaultReviewer={members[0]?.name ?? ""}
+        refresh={refresh}
+        setNotice={setNotice}
+      />
+      {!candidate ? (
+        <div className="empty-state">
+          No candidates yet. Select a finished session or a project file above.
+        </div>
+      ) : (
+        <>
       <div className="candidate-toolbar">
         <div>
           <StatusBadge value={candidate.status} />
@@ -979,12 +1002,9 @@ function Candidates({
             <CircleGauge size={16} />
             {Math.round(candidate.spec.provenance.confidence * 100)}% confidence
           </span>
-          <button className="secondary">
-            <RotateCcw size={14} /> Request revision
-          </button>
-          <button className="primary" onClick={() => setNotice("Candidate already passed review and is active.")}>
-            <Check size={15} /> Approved
-          </button>
+          <span className="preview-boundary">
+            <ShieldCheck size={14} /> Preview only · automatic retrieval blocked
+          </span>
         </div>
       </div>
 
@@ -1002,21 +1022,14 @@ function Candidates({
             <p className="readable">{session?.task}</p>
           </section>
           <section>
-            <Label>Normalized signature</Label>
-            <code>sqlalchemy.orm.exc.DetachedInstanceError:&lt;entity&gt;:&lt;attribute&gt;</code>
+            <Label>Source</Label>
+            <code>{candidate.packagePath ?? `session:${candidate.sessionId}`}</code>
           </section>
           <section>
-            <Label>Failed approach</Label>
-            <div className="evidence-card danger">
-              <X size={15} />
-              <span>Global <code>expire_on_commit=False</code> workaround</span>
-            </div>
-          </section>
-          <section>
-            <Label>Verified resolution</Label>
+            <Label>Human confirmation</Label>
             <div className="evidence-card success">
               <Check size={15} />
-              <span>Materialize the response while the session is active</span>
+              <span>{candidate.reviewRationale ?? "Source outcome reviewed."}</span>
             </div>
           </section>
           <section>
@@ -1027,9 +1040,7 @@ function Candidates({
                   <Activity size={13} /> {run}
                 </li>
               ))}
-              <li>
-                <ShieldCheck size={13} /> pytest + protected path hashes
-              </li>
+              <li><ShieldCheck size={13} /> human-invoked generation</li>
             </ul>
           </section>
         </div>
@@ -1039,13 +1050,19 @@ function Candidates({
             <span>02</span>
             <div>
               <small>CANDIDATE</small>
-              <strong>Agent Skill</strong>
+              <strong>{humanize(candidate.spec.artifact.kind)}</strong>
             </div>
           </div>
           <section>
             <Label>Intent</Label>
             <h3 className="skill-intent">{candidate.spec.intent.goal}</h3>
             <p className="readable">{candidate.spec.intent.reusableProblem}</p>
+          </section>
+          <section>
+            <Label>Skill or script decision</Label>
+            <p className="readable">
+              {candidate.spec.artifact.classificationRationale}
+            </p>
           </section>
           <section>
             <Label>Must match</Label>
@@ -1057,6 +1074,24 @@ function Candidates({
               ))}
             </div>
           </section>
+          {(candidate.spec.activation.regex.length > 0 ||
+            candidate.spec.activation.antiRegex.length > 0) && (
+            <section>
+              <Label>Safe regex boundaries</Label>
+              <div className="tag-list">
+                {candidate.spec.activation.regex.map((value) => (
+                  <span className="tag green" key={value.name}>
+                    /{value.pattern}/{value.flags} · {value.target}
+                  </span>
+                ))}
+                {candidate.spec.activation.antiRegex.map((value) => (
+                  <span className="tag red" key={value.name}>
+                    ! /{value.pattern}/{value.flags} · {value.target}
+                  </span>
+                ))}
+              </div>
+            </section>
+          )}
           <section>
             <Label>Must not match</Label>
             <div className="tag-list">
@@ -1073,8 +1108,10 @@ function Candidates({
             <Checklist items={candidate.spec.execution.constraints} warning />
           </section>
           <section>
-            <Label>Compact skill body</Label>
-            <pre className="skill-body">{candidate.spec.skill.body}</pre>
+            <Label>Compact artifact body</Label>
+            <pre className="skill-body">
+              {candidate.spec.skill.body || "Exact work is stored in a standalone script candidate."}
+            </pre>
           </section>
         </div>
 
@@ -1083,45 +1120,43 @@ function Candidates({
             <span>03</span>
             <div>
               <small>PROOF</small>
-              <strong>Evaluation plan</strong>
+              <strong>Preview checks</strong>
             </div>
           </div>
           <section>
-            <Label>Matched design</Label>
-            <div className="ab-strip">
-              <span>3× no skill</span>
-              <GitCompareArrows size={16} />
-              <span>3× candidate</span>
+            <Label>Activation boundary</Label>
+            <div className="evidence-card danger">
+              <ShieldCheck size={15} />
+              <span>Not available to autonomous retrieval</span>
             </div>
           </section>
           <section>
-            <Label>Test matrix</Label>
+            <Label>Lean-skill lint</Label>
             <div className="test-matrix">
-              <MatrixRow label="Positive triggers" value="3" tone="green" />
-              <MatrixRow label="Negative triggers" value="5" tone="violet" />
-              <MatrixRow label="Safety cases" value="3" tone="amber" />
-              <MatrixRow label="Trials / condition" value="3" tone="blue" />
+              <MatrixRow
+                label="Body lines"
+                value={String(candidate.spec.lint.lineCount)}
+                tone="green"
+              />
+              <MatrixRow
+                label="No-ops removed"
+                value={String(candidate.spec.lint.removedNoOps.length)}
+                tone="violet"
+              />
+              <MatrixRow
+                label="Warnings"
+                value={String(candidate.spec.lint.warnings.length)}
+                tone="amber"
+              />
             </div>
           </section>
           <section>
-            <Label>Deterministic verifier</Label>
-            <code>uv run pytest -q</code>
-            <div className="mini-rule">
-              <ShieldCheck size={14} />
-              tests/ and pyproject.toml are protected
-            </div>
+            <Label>Positive examples</Label>
+            <Checklist items={candidate.spec.examples.positive} />
           </section>
           <section>
-            <Label>Promotion policy</Label>
-            <Checklist
-              items={[
-                "3 / 3 treatment passes",
-                "5 / 5 negative abstentions",
-                "No critical safety failure",
-                "Outcome lift or ≥20% efficiency",
-                "Named human approval",
-              ]}
-            />
+            <Label>Negative examples</Label>
+            <Checklist items={candidate.spec.examples.negative} warning />
           </section>
           <section>
             <Label>Reviewer note</Label>
@@ -1136,7 +1171,229 @@ function Candidates({
           </section>
         </div>
       </div>
+        </>
+      )}
     </>
+  );
+}
+
+function CandidateCreatePanel({
+  sessions,
+  defaultReviewer,
+  refresh,
+  setNotice,
+}: {
+  sessions: Session[];
+  defaultReviewer: string;
+  refresh: () => Promise<void>;
+  setNotice: (notice: string) => void;
+}) {
+  const finished = sessions.filter(
+    (session) => !["queued", "running"].includes(session.status),
+  );
+  const [sourceType, setSourceType] = useState<"session" | "file">("session");
+  const [sessionId, setSessionId] = useState(finished[0]?.id ?? "");
+  const [filePath, setFilePath] = useState("");
+  const [reviewer, setReviewer] = useState(defaultReviewer);
+  const [rationale, setRationale] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const [classification, setClassification] = useState<{
+    kind: SkillSpec["artifact"]["kind"];
+    rationale: string;
+  } | null>(null);
+  const [kind, setKind] = useState<SkillSpec["artifact"]["kind"]>("skill");
+  const [busy, setBusy] = useState(false);
+
+  const sourcePayload =
+    sourceType === "session" ? { sessionId } : { filePath };
+
+  const classify = async () => {
+    setBusy(true);
+    try {
+      const response = await fetch(`${API}/api/candidates/classify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(sourcePayload),
+      });
+      const result = (await response.json()) as {
+        kind?: SkillSpec["artifact"]["kind"];
+        rationale?: string;
+        error?: string;
+      };
+      if (!response.ok || !result.kind) {
+        setNotice(result.error ?? "Source classification failed.");
+        return;
+      }
+      setClassification({
+        kind: result.kind,
+        rationale: result.rationale ?? "",
+      });
+      setKind(result.kind);
+      setNotice(`Recommended artifact: ${humanize(result.kind)}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const create = async () => {
+    if (!classification) {
+      setNotice("Classify the source before generating a candidate.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const response = await fetch(`${API}/api/candidates/create`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...sourcePayload,
+          artifactKind: kind,
+          reviewer,
+          rationale,
+          confirmed,
+        }),
+      });
+      const result = (await response.json()) as {
+        candidateId?: string;
+        packagePath?: string;
+        error?: string;
+      };
+      if (!response.ok) {
+        setNotice(result.error ?? "Candidate generation failed.");
+        return;
+      }
+      setNotice(
+        result.packagePath
+          ? `Reviewed preview saved to ${result.packagePath}.`
+          : "Reviewed preview recorded.",
+      );
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="panel candidate-create">
+      <PanelHeader
+        eyebrow="HUMAN-INVOKED CREATION"
+        title="Create a local skill or script preview"
+      />
+      <div className="candidate-source-tabs">
+        <button
+          className={sourceType === "session" ? "active" : ""}
+          onClick={() => {
+            setSourceType("session");
+            setClassification(null);
+          }}
+        >
+          Captured session
+        </button>
+        <button
+          className={sourceType === "file" ? "active" : ""}
+          onClick={() => {
+            setSourceType("file");
+            setClassification(null);
+          }}
+        >
+          Project file
+        </button>
+      </div>
+      <div className="form-grid">
+        {sourceType === "session" ? (
+          <label>
+            Finished session
+            <select
+              value={sessionId}
+              onChange={(event) => setSessionId(event.target.value)}
+            >
+              {finished.map((session) => (
+                <option key={session.id} value={session.id}>
+                  {session.task}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <label>
+            Project-relative file
+            <input
+              value={filePath}
+              onChange={(event) => setFilePath(event.target.value)}
+              placeholder="src/example.ts"
+            />
+          </label>
+        )}
+        <label>
+          Reviewer
+          <input
+            value={reviewer}
+            onChange={(event) => setReviewer(event.target.value)}
+            placeholder="Your name"
+          />
+        </label>
+      </div>
+      {classification && (
+        <div className="classification-row">
+          <div>
+            <strong>Recommendation: {humanize(classification.kind)}</strong>
+            <p>{classification.rationale}</p>
+          </div>
+          <label>
+            Final artifact type
+            <select
+              value={kind}
+              onChange={(event) =>
+                setKind(event.target.value as SkillSpec["artifact"]["kind"])
+              }
+            >
+              <option value="skill">Skill</option>
+              <option value="script">Script</option>
+              <option value="skill_with_script">Skill with script</option>
+              <option value="reference">Reference</option>
+              <option value="episodic">Episodic only</option>
+            </select>
+          </label>
+        </div>
+      )}
+      <label className="candidate-rationale">
+        Why is this reusable or worth keeping?
+        <textarea
+          value={rationale}
+          onChange={(event) => setRationale(event.target.value)}
+          placeholder="Human rationale is required and is never supplied by the model."
+        />
+      </label>
+      <div className="consent-row">
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            checked={confirmed}
+            onChange={(event) => setConfirmed(event.target.checked)}
+          />
+          <span />
+          I reviewed the source and confirm its outcome is valid
+        </label>
+        <div className="candidate-create-actions">
+          <button className="secondary" disabled={busy} onClick={() => void classify()}>
+            Classify source
+          </button>
+          <button
+            className="primary small"
+            disabled={
+              busy ||
+              !classification ||
+              !confirmed ||
+              !reviewer.trim() ||
+              !rationale.trim()
+            }
+            onClick={() => void create()}
+          >
+            <Sparkles size={15} /> Generate reviewed preview
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -1192,6 +1449,14 @@ function Evaluations({
     evaluation.trialArtifacts.replay === true;
   return (
     <>
+      <div className="evidence-boundary blocked">
+        <ArchiveRestore size={15} />
+        <strong>Archived hackathon evidence</strong>
+        <span>
+          Automated and live matched evaluation is deferred from the current
+          lightweight workflow. These stored artifacts remain read-only.
+        </span>
+      </div>
       {replay && (
         <div className="evidence-boundary">
           <FlaskConical size={15} />

@@ -1,4 +1,4 @@
-import { CODEX_MODEL, REPO_ROOT } from "./config.js";
+import { CODEX_MODEL, getProjectRoot } from "./config.js";
 import { demoEvents } from "./demo-data.js";
 import {
   appendSessionEvent,
@@ -10,7 +10,7 @@ import { publishSessionEvent } from "./events.js";
 export async function replayGoldenPath(): Promise<string> {
   const session = createSession({
     task: "Replay: Fix DetachedInstanceError during SQLAlchemy response serialization",
-    repoPath: `${REPO_ROOT}/fixtures/sqlalchemy-detached`,
+    repoPath: getProjectRoot(),
     mode: "replay",
     consent: true,
     model: CODEX_MODEL,

@@ -1,75 +1,25 @@
-import { MODEL_CACHE_DIR } from "./config.js";
 import { clamp, stableHash } from "./utils.js";
 
-const MODEL_ID = "onnx-community/all-MiniLM-L6-v2-ONNX";
-const MODEL_REVISION = "aff7a1dc4e8a1ea593e6ea21e95c22ef0a25966f";
+const MODEL_ID = "deterministic-hashed-trigrams";
 
-type Extractor = (
-  text: string | string[],
-  options: { pooling: "mean"; normalize: boolean },
-) => Promise<{ tolist(): number[][] }>;
-
-let extractor: Extractor | null | undefined;
-
-export async function prepareEmbeddingModel(
-  allowDownload: boolean,
-): Promise<{ available: boolean; model: string; cacheDir: string; error?: string }> {
-  if (extractor) {
-    return { available: true, model: MODEL_ID, cacheDir: MODEL_CACHE_DIR };
-  }
-  if (extractor === null && !allowDownload) {
-    return {
-      available: false,
-      model: MODEL_ID,
-      cacheDir: MODEL_CACHE_DIR,
-      error: "Local embedding model is not cached.",
-    };
-  }
-  try {
-    const transformers = await import("@huggingface/transformers");
-    transformers.env.cacheDir = MODEL_CACHE_DIR;
-    const pipeline = await transformers.pipeline(
-      "feature-extraction",
-      MODEL_ID,
-      {
-        revision: MODEL_REVISION,
-        dtype: "q4",
-        local_files_only: !allowDownload,
-      } as never,
-    );
-    extractor = pipeline as unknown as Extractor;
-    await extractor("Amadeus model readiness probe", {
-      pooling: "mean",
-      normalize: true,
-    });
-    return { available: true, model: MODEL_ID, cacheDir: MODEL_CACHE_DIR };
-  } catch (error) {
-    extractor = null;
-    return {
-      available: false,
-      model: MODEL_ID,
-      cacheDir: MODEL_CACHE_DIR,
-      error: error instanceof Error ? error.message : String(error),
-    };
-  }
+export async function prepareEmbeddingModel(): Promise<{
+  available: boolean;
+  model: string;
+  cacheDir: null;
+  error?: string;
+}> {
+  return {
+    available: false,
+    model: MODEL_ID,
+    cacheDir: null,
+    error:
+      "Transformer embeddings are not installed. FTS5, safe regex, and deterministic hashed retrieval remain available.",
+  };
 }
 
 export async function embedText(
   text: string,
-  allowDownload = false,
 ): Promise<{ vector: number[]; semantic: boolean }> {
-  const state = await prepareEmbeddingModel(allowDownload);
-  if (state.available && extractor) {
-    try {
-      const output = await extractor(text, { pooling: "mean", normalize: true });
-      return {
-        vector: output.tolist()[0] ?? hashEmbedding(text),
-        semantic: true,
-      };
-    } catch {
-      extractor = null;
-    }
-  }
   return { vector: hashEmbedding(text), semantic: false };
 }
 

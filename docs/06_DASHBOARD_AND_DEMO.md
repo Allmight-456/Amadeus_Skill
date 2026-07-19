@@ -1,5 +1,12 @@
 # 6. Dashboard and Demo Design
 
+> **1.1 implementation note:** this file retains the full dashboard vision. The
+> current dashboard focuses on capture, human-invoked candidate creation from a
+> session or file, skill/script classification and override, local preview
+> review, retrieval explanation, and clearly labeled archived evidence. It does
+> not run E2E, live evaluation, or promotion. See
+> `docs/10_IMPLEMENTATION_STATUS.md` for current behavior.
+
 ## UI goal
 
 The dashboard must make the invisible learning loop visible:

@@ -1,11 +1,13 @@
 import { CODEX_MODEL } from "./config.js";
-import { runCodexJson } from "./codex.js";
+import { getHarnessAdapter } from "./codex-adapter.js";
 import {
   appendSessionEvent,
   createSession,
+  listActiveSkillVersions,
   updateSession,
 } from "./db.js";
 import { publishSessionEvent } from "./events.js";
+import { searchProcedures } from "./retrieval.js";
 
 export async function startLiveSession(input: {
   task: string;
@@ -33,7 +35,42 @@ async function execute(
   repoPath: string,
 ): Promise<void> {
   try {
-    const result = await runCodexJson({
+    const adapter = getHarnessAdapter("codex");
+    const retrieval = await searchProcedures({
+      task,
+      errorSignature: "",
+      language: "",
+      frameworks: [],
+      repositoryScope: repoPath,
+      harness: "codex",
+      tools: [],
+      versions: {},
+      changedSymbols: [],
+      changedPaths: [],
+    });
+    const retrievalEvent = appendSessionEvent({
+      sessionId,
+      type: "retrieval",
+      title: retrieval.abstained
+        ? "Retrieval abstained"
+        : "Active procedure selected",
+      detail: retrieval.explanation,
+      data: {
+        retrievalId: retrieval.id,
+        selectedSkillId: retrieval.selectedSkillId,
+        selectedSkillVersionId: retrieval.selectedSkillVersionId,
+        threshold: retrieval.threshold,
+        margin: retrieval.margin,
+      },
+    });
+    publishSessionEvent(retrievalEvent);
+    const activeSkill = retrieval.selectedSkillVersionId
+      ? listActiveSkillVersions().find(
+          (value) =>
+            value.skillVersionId === retrieval.selectedSkillVersionId,
+        )
+      : undefined;
+    const result = await adapter.run({
       sessionId,
       cwd: repoPath,
       prompt: [
@@ -42,6 +79,13 @@ async function execute(
         "Work inside the selected repository only.",
         "Do not disable validation or modify protected tests to manufacture success.",
         "Run the relevant verifier and report concrete evidence.",
+        ...(activeSkill
+          ? [
+              "",
+              `Amadeus selected the active procedure ${activeSkill.name}:`,
+              activeSkill.spec.skill.body,
+            ]
+          : []),
       ].join("\n"),
       onEvent: (source) => {
         const event = appendSessionEvent(source);

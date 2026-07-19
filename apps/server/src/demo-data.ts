@@ -17,6 +17,12 @@ export const DEMO_IDS = {
 };
 
 export const demoCandidate: CandidateSkillSpec = {
+  artifact: {
+    kind: "skill",
+    classificationRationale:
+      "The repair requires contextual diagnosis and a scoped choice among valid session-boundary fixes.",
+    recommendedBy: "heuristic",
+  },
   intent: {
     goal: "Prevent SQLAlchemy DetachedInstanceError during response serialization.",
     reusableProblem:
@@ -38,6 +44,22 @@ export const demoCandidate: CandidateSkillSpec = {
       "Django ORM",
       "object was deleted rather than detached",
       "request explicitly requires disabling expiration globally",
+    ],
+    regex: [
+      {
+        name: "detached-instance-error",
+        pattern: "DetachedInstanceError",
+        flags: "i",
+        target: "error_signature",
+      },
+    ],
+    antiRegex: [
+      {
+        name: "django-orm",
+        pattern: "django(?:\\.|\\s+orm)",
+        flags: "i",
+        target: "any",
+      },
     ],
   },
   execution: {
@@ -110,7 +132,24 @@ Do not globally disable expiration, weaken validation, or edit protected tests
 to hide the failure.
 
 Finish only when the reproduction and surrounding contract tests pass. Escalate
-if the correct transaction boundary or global session policy is ambiguous.`,
+    if the correct transaction boundary or global session policy is ambiguous.`,
+  },
+  resources: {
+    references: [],
+    scripts: [],
+  },
+  examples: {
+    positive: [
+      "Fix DetachedInstanceError while serializing an SQLAlchemy ORM response after its session closes.",
+    ],
+    negative: [
+      "Fix a Django model validation error that has no SQLAlchemy session boundary.",
+    ],
+  },
+  lint: {
+    warnings: [],
+    removedNoOps: [],
+    lineCount: 17,
   },
 };
 

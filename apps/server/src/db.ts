@@ -1,4 +1,4 @@
-import Database from "better-sqlite3";
+import { DatabaseSync } from "node:sqlite";
 import type {
   CandidateSkillSpec,
   EvalComparison,
@@ -7,7 +7,8 @@ import type {
   Session,
   SessionEvent,
 } from "@amadeus/contracts";
-import { DATABASE_PATH, ensureRuntimeDirectories } from "./config.js";
+import { CandidateSkillSpecSchema } from "@amadeus/contracts";
+import { ensureRuntimeDirectories } from "./config.js";
 import {
   DEMO_IDS,
   demoCandidate,
@@ -20,20 +21,23 @@ import { id, now, parseJson } from "./utils.js";
 
 type Row = Record<string, unknown>;
 
-let singleton: Database.Database | undefined;
+let singleton: DatabaseSync | undefined;
+let singletonPath: string | undefined;
 
-export function getDatabase(): Database.Database {
-  if (singleton) return singleton;
-  ensureRuntimeDirectories();
-  singleton = new Database(DATABASE_PATH);
-  singleton.pragma("journal_mode = WAL");
-  singleton.pragma("foreign_keys = ON");
+export function getDatabase(): DatabaseSync {
+  const paths = ensureRuntimeDirectories();
+  if (singleton && singletonPath === paths.database) return singleton;
+  if (singleton) singleton.close();
+  singleton = new DatabaseSync(paths.database);
+  singletonPath = paths.database;
+  singleton.exec("PRAGMA journal_mode = WAL");
+  singleton.exec("PRAGMA foreign_keys = ON");
+  singleton.exec("PRAGMA busy_timeout = 5000");
   migrate(singleton);
-  seed(singleton);
   return singleton;
 }
 
-function migrate(db: Database.Database): void {
+function migrate(db: DatabaseSync): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS workspace_members (
       id TEXT PRIMARY KEY,
@@ -152,9 +156,31 @@ function migrate(db: Database.Database): void {
       created_at TEXT NOT NULL
     );
   `);
+  ensureColumn(db, "candidates", "review_rationale", "TEXT");
+  ensureColumn(db, "candidates", "artifact_kind", "TEXT NOT NULL DEFAULT 'skill'");
+  ensureColumn(db, "candidates", "source_hash", "TEXT");
+  ensureColumn(db, "candidates", "package_path", "TEXT");
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS candidates_source_hash
+    ON candidates(source_hash)
+    WHERE source_hash IS NOT NULL;
+  `);
 }
 
-function seed(db: Database.Database): void {
+function ensureColumn(
+  db: DatabaseSync,
+  table: string,
+  column: string,
+  definition: string,
+): void {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{
+    name: string;
+  }>;
+  if (columns.some((value) => value.name === column)) return;
+  db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+}
+
+function seed(db: DatabaseSync): void {
   const count = db
     .prepare("SELECT COUNT(*) AS count FROM sessions")
     .get() as { count: number };
@@ -214,9 +240,14 @@ function seed(db: Database.Database): void {
   `);
   for (const event of demoEvents) {
     insertEvent.run({
-      ...event,
+      id: event.id,
+      sessionId: event.sessionId,
+      sequence: event.sequence,
+      type: event.type,
+      title: event.title,
       detail: event.detail ?? null,
       dataJson: JSON.stringify(event.data),
+      createdAt: event.createdAt,
     });
   }
 
@@ -380,6 +411,46 @@ function mapSession(row: Row): Session {
   };
 }
 
+function parseCandidateSpec(value: unknown): CandidateSkillSpec | null {
+  const raw = parseJson<Record<string, unknown> | null>(value, null);
+  if (!raw) return null;
+  const activation =
+    raw.activation && typeof raw.activation === "object"
+      ? (raw.activation as Record<string, unknown>)
+      : {};
+  const upgraded = {
+    ...raw,
+    artifact: raw.artifact ?? {
+      kind: "skill",
+      classificationRationale:
+        "Legacy candidate created before artifact classification.",
+      recommendedBy: "heuristic",
+    },
+    activation: {
+      ...activation,
+      regex: activation.regex ?? [],
+      antiRegex: activation.antiRegex ?? [],
+    },
+    resources: raw.resources ?? { references: [], scripts: [] },
+    examples: raw.examples ?? {
+      positive: ["Use this procedure for its documented matching task."],
+      negative: ["Do not use this procedure for an unrelated task."],
+    },
+    lint: raw.lint ?? {
+      warnings: ["Legacy candidate has not run the current lean-skill lint."],
+      removedNoOps: [],
+      lineCount:
+        typeof (raw.skill as Record<string, unknown> | undefined)?.body ===
+        "string"
+          ? String((raw.skill as Record<string, unknown>).body).split(/\r?\n/)
+              .length
+          : 0,
+    },
+  };
+  const parsed = CandidateSkillSpecSchema.safeParse(upgraded);
+  return parsed.success ? parsed.data : null;
+}
+
 export function listSessions(): Session[] {
   return (getDatabase()
     .prepare("SELECT * FROM sessions ORDER BY started_at DESC")
@@ -396,7 +467,7 @@ export function getSession(sessionId: string): Session | undefined {
 export function createSession(input: {
   task: string;
   repoPath: string;
-  mode: "live" | "replay";
+  mode: "live" | "replay" | "source";
   consent: boolean;
   model: string;
 }): Session {
@@ -519,6 +590,31 @@ export function listMembers(): Row[] {
     .all() as Row[];
 }
 
+export function ensureMember(name: string): string {
+  const normalized = name.trim();
+  if (!normalized) throw new Error("Reviewer name is required.");
+  const existing = getDatabase()
+    .prepare(
+      "SELECT id FROM workspace_members WHERE workspace_id = ? AND lower(name) = lower(?)",
+    )
+    .get(DEMO_IDS.workspace, normalized) as { id: string } | undefined;
+  if (existing) return existing.id;
+  const memberId = id("member");
+  getDatabase()
+    .prepare(
+      "INSERT INTO workspace_members (id, workspace_id, name, role, color, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+    )
+    .run(
+      memberId,
+      DEMO_IDS.workspace,
+      normalized,
+      "Owner",
+      "#78e6c8",
+      now(),
+    );
+  return memberId;
+}
+
 export function listCandidates(): Row[] {
   return (getDatabase()
     .prepare("SELECT * FROM candidates ORDER BY created_at DESC")
@@ -529,9 +625,13 @@ export function listCandidates(): Row[] {
     description: row.description,
     status: row.status,
     version: row.version,
-    spec: parseJson<CandidateSkillSpec | null>(row.spec_json, null),
+    spec: parseCandidateSpec(row.spec_json),
     evalPlan: parseJson<Record<string, unknown>>(row.eval_plan_json, {}),
     reviewerId: row.reviewer_id,
+    reviewRationale: row.review_rationale,
+    artifactKind: row.artifact_kind,
+    sourceHash: row.source_hash,
+    packagePath: row.package_path,
     reviewedAt: row.reviewed_at,
     createdAt: row.created_at,
   }));
@@ -539,6 +639,12 @@ export function listCandidates(): Row[] {
 
 export function getCandidate(candidateId: string): Row | undefined {
   return listCandidates().find((candidate) => candidate.id === candidateId);
+}
+
+export function getCandidateBySourceHash(sourceHash: string): Row | undefined {
+  return listCandidates().find(
+    (candidate) => candidate.sourceHash === sourceHash,
+  );
 }
 
 export function updateCandidateStatus(
@@ -557,29 +663,56 @@ export function createCandidate(
   sessionId: string,
   spec: CandidateSkillSpec,
   evalPlan: unknown,
+  options: {
+    sourceHash?: string;
+    status?: string;
+    reviewerId?: string;
+    reviewRationale?: string;
+    packagePath?: string;
+  } = {},
 ): string {
+  if (options.sourceHash) {
+    const existing = getDatabase()
+      .prepare("SELECT id FROM candidates WHERE source_hash = ?")
+      .get(options.sourceHash) as { id: string } | undefined;
+    if (existing) return existing.id;
+  }
   const candidateId = id("candidate");
   getDatabase()
     .prepare(`
       INSERT INTO candidates (
         id, session_id, name, description, status, version, spec_json,
-        eval_plan_json, reviewer_id, reviewed_at, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        eval_plan_json, reviewer_id, reviewed_at, created_at, review_rationale,
+        artifact_kind, source_hash, package_path
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `)
     .run(
       candidateId,
       sessionId,
       spec.skill.name,
       spec.skill.description,
-      "review",
+      options.status ?? "review",
       "0.1.0",
       JSON.stringify(spec),
       JSON.stringify(evalPlan),
-      null,
-      null,
+      options.reviewerId ?? null,
+      options.reviewerId ? now() : null,
       now(),
+      options.reviewRationale ?? null,
+      spec.artifact.kind,
+      options.sourceHash ?? null,
+      options.packagePath ?? null,
     );
   return candidateId;
+}
+
+export function setCandidatePackagePath(
+  candidateId: string,
+  packagePath: string,
+): void {
+  getDatabase()
+    .prepare("UPDATE candidates SET package_path = ? WHERE id = ?")
+    .run(packagePath, candidateId);
 }
 
 export function addCandidateComment(
@@ -676,7 +809,7 @@ export function listSkills(): Row[] {
     createdAt: row.created_at,
     version: row.version,
     versionStatus: row.version_status,
-    spec: parseJson<CandidateSkillSpec | null>(row.spec_json, null),
+    spec: parseCandidateSpec(row.spec_json),
     metrics: parseJson<EvalComparison | null>(row.metrics_json, null),
     versionCreatedAt: row.version_created_at,
   }));
@@ -704,7 +837,7 @@ export function listActiveSkillVersions(): Array<{
     skillVersionId: String(row.skill_version_id),
     name: String(row.name),
     status: row.status as LifecycleStatus,
-    spec: parseJson<CandidateSkillSpec>(row.spec_json, demoCandidate),
+    spec: parseCandidateSpec(row.spec_json) ?? demoCandidate,
     metrics: parseJson<EvalComparison>(row.metrics_json, demoComparison),
     embedding: parseJson<number[] | null>(row.embedding_json, null),
   }));
@@ -719,7 +852,7 @@ export function promoteCandidate(
   if (!candidate?.spec) throw new Error("Candidate not found");
   const existing = getDatabase()
     .prepare("SELECT id FROM skills WHERE name = ?")
-    .get(candidate.name) as { id: string } | undefined;
+    .get(String(candidate.name)) as { id: string } | undefined;
   const skillId = existing?.id ?? id("skill");
   const versionId = id("skill_version");
   const version = String(candidate.version === "0.1.0" ? "1.0.0" : candidate.version);
@@ -729,15 +862,17 @@ export function promoteCandidate(
   if (!latestEvaluation?.comparison?.promotionGatePassed) {
     throw new Error("Promotion gate has not passed");
   }
-  const transaction = getDatabase().transaction(() => {
+  const database = getDatabase();
+  database.exec("BEGIN IMMEDIATE");
+  try {
     if (!existing) {
-      getDatabase()
+      database
         .prepare(
           "INSERT INTO skills (id, name, current_version_id, status, created_at) VALUES (?, ?, ?, ?, ?)",
         )
-        .run(skillId, candidate.name, versionId, "active", now());
+        .run(skillId, String(candidate.name), versionId, "active", now());
     }
-    getDatabase()
+    database
       .prepare(`
         INSERT INTO skill_versions (
           id, skill_id, candidate_id, version, status, spec_json, metrics_json,
@@ -755,7 +890,7 @@ export function promoteCandidate(
         null,
         now(),
       );
-    getDatabase()
+    database
       .prepare(
         "UPDATE skills SET current_version_id = ?, status = 'active' WHERE id = ?",
       )
@@ -770,8 +905,11 @@ export function promoteCandidate(
       rationale,
       data: { candidateId, comparison: latestEvaluation.comparison },
     });
-  });
-  transaction();
+    database.exec("COMMIT");
+  } catch (error) {
+    database.exec("ROLLBACK");
+    throw error;
+  }
   return versionId;
 }
 
@@ -944,4 +1082,5 @@ export function dashboardSnapshot(): Record<string, unknown> {
 export function closeDatabase(): void {
   singleton?.close();
   singleton = undefined;
+  singletonPath = undefined;
 }

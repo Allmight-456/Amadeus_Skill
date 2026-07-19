@@ -1,5 +1,12 @@
 # 3. Distillation and Skill Lifecycle
 
+> **1.1 implementation note:** this document preserves the broader target
+> lifecycle. The current product does not perform automatic candidate detection
+> or promotion. A human explicitly runs `amadeus skill create`, chooses or
+> overrides skill/script classification, supplies reviewer/rationale/confirmation,
+> and receives a local `reviewed_preview` that cannot enter active retrieval.
+> See `docs/10_IMPLEMENTATION_STATUS.md` for current behavior.
+
 ## Final decision: hybrid capture, post-resolution distillation
 
 Amadeus should **not** continuously listen to every terminal session on the machine, and it should **not** depend on an agent remembering to call an MCP tool after every bug.

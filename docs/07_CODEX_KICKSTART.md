@@ -2,55 +2,55 @@
 
 ## Goal
 
-Run Amadeus through the installed native Codex CLI, using the user’s existing
-ChatGPT login and no OpenAI API key.
+Use Amadeus as a lightweight project dependency around the installed Codex CLI
+and existing ChatGPT login. Do not introduce an OpenAI API key.
 
-## Verify the boundary
+## Initialize once per project
+
+Published package path:
 
 ```bash
-codex --version
+npm install --save-dev @amadeus/cli
+npx amadeus init
+```
+
+Source-checkout path:
+
+```bash
+npm install
+npm run build
+npm run amadeus -- init
+```
+
+Initialization is idempotent. It creates project-local SQLite/config state,
+ignores `.amadeus/`, and writes a managed Amadeus stdio MCP entry to
+`.codex/config.toml`. Restart Codex after the first initialization.
+
+Verify:
+
+```bash
 codex login status
-npm run amadeus -- doctor
+codex mcp list
+npx amadeus doctor
 ```
 
-Live mode is ready only when the final command reports:
+Live work is ready only when Codex is installed, authenticated through ChatGPT,
+and advertises `gpt-5.6-sol`. Amadeus never falls back to an API key.
 
-```text
-installed: true
-authenticated: true
-authMethod: chatgpt
-apiKeyUsed: false
-```
+When working from this source checkout, replace `npx amadeus` below with
+`npm run amadeus --`.
 
-If Codex is unavailable or not logged in with ChatGPT, use replay mode. Amadeus
-must not fall back to an API key.
-
-## Bootstrap
-
-With Node 24 LTS, npm 12, Git, `uv`, and Codex installed:
+## Capture one opted-in run
 
 ```bash
-npm run bootstrap
-npm run dev
-```
-
-The bootstrap is local-first: npm workspaces, compiled TypeScript, SQLite/FTS5,
-seed replay, and a workspace-cached quantized embedding model. Failure to
-download the embedding model does not block setup because deterministic local
-retrieval remains available.
-
-## Captured live session
-
-The target must be a Git repository. Capture requires an explicit consent flag:
-
-```bash
-npm run amadeus -- run \
-  --repo /absolute/path/to/repository \
-  --task "Describe the repository task" \
+npx amadeus run \
+  --repo . \
+  --task "Describe the repository task and verifier" \
   --consent
 ```
 
-Amadeus invokes the equivalent of:
+Without `--consent`, Amadeus refuses to launch Codex. With consent it invokes
+the native CLI using the equivalent of:
 
 ```bash
 codex exec \
@@ -59,53 +59,63 @@ codex exec \
   --ephemeral \
   --sandbox workspace-write \
   -C /absolute/path/to/repository \
-  "Describe the repository task"
+  "Describe the repository task and verifier"
 ```
 
-The child environment removes `OPENAI_API_KEY` and `CODEX_API_KEY`. Amadeus
-normalizes observable task, command, tool, file-change, message, failure, and
-usage events after redaction. It intentionally does not persist reasoning
-items.
+The child environment excludes `OPENAI_API_KEY` and `CODEX_API_KEY`. Amadeus
+stores redacted observable events and omits reasoning. Capture ends with that
+run; it is not a global terminal recorder. Save the returned `sessionId`.
 
-## Distillation
+## Human-invoked candidate creation
 
-A completed run is not automatically learnable. A reviewer must attach verified
-success evidence before invoking distillation. GPT-5.6 then receives the
-redacted session and a strict candidate JSON schema. The resulting candidate
-still requires human review and matched evaluation.
-
-## Evaluation
-
-Portable replay:
+Wait for the run to complete:
 
 ```bash
-npm run amadeus -- eval \
-  --candidate candidate_detached_instance
+npx amadeus skill create --from-session SESSION_ID
 ```
 
-Six live GPT-5.6 trials:
+Or create from a reviewed project file:
 
 ```bash
-npm run amadeus -- eval \
-  --candidate candidate_detached_instance \
-  --live \
-  --confirm-credit-use
+npx amadeus skill create --from-file path/inside/project.md
 ```
 
-The explicit confirmation prevents accidental Codex allowance use. Live
-evaluation creates three clean baseline Git workspaces and three clean
-candidate-enabled workspaces. Each trial runs the deterministic verifier and
-checks that protected test and project files remain unchanged.
+The command recommends a skill, script, or skill-with-script, but the human
+chooses the artifact. It then requires reviewer name, rationale, and explicit
+confirmation that the source result is valid. Only after that confirmation does
+local Codex generate a schema-constrained candidate.
 
-## MCP server
+The output is saved under `skills/candidates/` or `scripts/candidates/` with a
+review record and registry entry. Its status is `reviewed_preview`; it is not
+active and is not eligible for retrieval.
 
-After a build, run:
+Non-interactive automation still has to carry the human decision:
 
 ```bash
-node apps/server/dist/mcp.js
+npx amadeus skill create \
+  --from-session SESSION_ID \
+  --kind skill \
+  --reviewer "Human name" \
+  --reason "The verified resolution is reusable." \
+  --confirm
 ```
 
-The stdio server exposes a deliberately small surface:
+## Dashboard
+
+```bash
+npx amadeus dashboard
+```
+
+Open `http://127.0.0.1:8787`. One process serves both the dashboard and API.
+Calling the command again reports the existing process rather than starting a
+duplicate.
+
+## MCP
+
+Codex launches the configured `amadeus-mcp` server on demand over stdio. There
+is no MCP daemon or port to manage.
+
+Current tools:
 
 - `search_procedures`
 - `explain_retrieval`
@@ -114,29 +124,25 @@ The stdio server exposes a deliberately small surface:
 - `get_skill`
 - `report_outcome`
 
-MCP is the portable retrieval and control surface; it is not the sole telemetry
-source.
+MCP can search/load only active skills. Candidate creation stays on the explicit
+human CLI/dashboard path.
 
-## Replay and portability
+## Verification boundary
 
 ```bash
-npm run demo:replay
+npm run verify          # build plus four focused core tests
+npm run package:smoke   # release-only fresh tarball install check
 ```
 
-Replay never invokes Codex, never uses credits, and does not need network
-access. macOS is the supported live hackathon host; the compiled local web app
-and replay are intended to remain portable.
+There is no current Playwright/E2E command or default live evaluator. Manual
+acceptance is `init` → `doctor` → `run` → `skill create` → dashboard inspection.
+
+Python and `uv` are not needed for this workflow. They are relevant only if a
+person intentionally reruns the archived SQLAlchemy fixture.
 
 ## `/feedback` and commits
 
-At the appropriate handoff, the user submits `/feedback` in the Codex session
-where most core functionality was built. Only the receipt/session ID returned
-after that submission belongs in the hackathon form. It is not interchangeable
-with a `codex exec` thread ID.
-
-The published hackathon requirement asks for one majority-work Session ID; it
-does not require `/feedback` after every session or before every commit. Git
-commits still require explicit user authorization. A
-`Codex-Session-ID: <feedback-receipt-id>` trailer may be added for provenance
-after the receipt exists, but it is optional and does not replace the required
-submission-form field. Never commit credentials.
+Add a dated note to `docs/CODEX_CLI_FEEDBACK.md` after each implementation
+session. The hackathon still needs only one submitted `/feedback` receipt from
+the majority-work session. That receipt is different from a technical Codex
+thread ID. Git commits continue to require explicit user authorization.

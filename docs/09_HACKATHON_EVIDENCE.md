@@ -3,7 +3,7 @@
 This page is the submission-facing evidence index. It distinguishes verified
 implementation facts, human decisions, model usage, and pending claims.
 
-The current v1.0 status is **machine-verified, not yet user-accepted**. The
+The current v1.1 status is **machine-verified, not yet user-accepted**. The
 project owner has not manually exercised the core workflow yet.
 
 ## Where Codex accelerated the workflow
@@ -11,11 +11,11 @@ project owner has not manually exercised the core workflow yet.
 Codex:
 
 - translated the HLD and image references into a complete local vertical slice;
-- created the shared contracts, capture gateway, SQLite/FTS5 registry, native
-  Codex adapter, distiller, evaluation harness, retrieval engine, MCP tools,
-  lifecycle controls, CLI, replay, dashboard, and automated tests;
-- used compiler, unit, integration, fixture, build, and browser feedback loops
-  to find and repair compatibility and product-flow failures;
+- created the shared contracts, capture gateway, native Node SQLite/FTS5
+  registry, Codex harness adapter, human candidate-authoring flow, retrieval
+  engine, MCP tools, lifecycle controls, CLI, dashboard, and focused tests;
+- used compiler, focused unit, package-install, build, API, and visual dashboard
+  feedback loops to find and repair compatibility and distribution failures;
 - turned the dependency setup into a latest-first Node 24/npm 12 workflow; and
 - continuously preserved product decisions and claim boundaries in repository
   documentation.
@@ -36,6 +36,13 @@ The user decided:
   approves a passing candidate for `.agents/skills/`;
 - the failed-value SQLAlchemy candidate must remain unapproved; and
 - the verified v1.0 source may be committed after the repository audit.
+- the v1.1 product should favor a lightweight npm dependency and direct user
+  acceptance over continued E2E/live-evaluation expansion;
+- skill creation must be explicitly invoked and approved by a human;
+- exact mechanical work belongs in a script rather than being inflated into a
+  skill; and
+- Codex is first, but future harnesses should reuse the same control plane
+  through adapters.
 
 ## How GPT-5.6 and Codex are used
 
@@ -43,8 +50,8 @@ The user decided:
 |---|---|---|---|
 | Live capture | Native Codex CLI with GPT-5.6 | Work on an opted-in repository task | Redacted JSONL-derived observable events, thread ID, usage, verifier evidence |
 | Distillation | Native Codex CLI with GPT-5.6 | Produce a schema-constrained candidate skill from a verified resolution | Candidate spec, provenance, triggers, anti-triggers, termination |
-| Evaluation | Native Codex CLI with GPT-5.6 | Run three clean baseline and three clean skill-enabled trials | Per-trial verifier output, protected-path result, tokens, latency, tool calls |
-| Retrieval/runtime | Local model + deterministic code | Select or abstain before loading a skill | Filters, component scores, threshold, margin, explanation |
+| Archived evaluation | Native Codex CLI with GPT-5.6 | Historical three-baseline/three-treatment SQLAlchemy experiment | Read-only per-trial verifier output, protected paths, tokens, latency, tool calls |
+| Retrieval/runtime | FTS5 + deterministic code | Select or abstain before loading an active skill | Filters, regex and component scores, threshold, margin, explanation |
 | Product implementation | This Codex development session | Build and verify Amadeus | Source, tests, docs, command evidence |
 
 Reasoning traces are not persisted by Amadeus. Only observable JSONL events
@@ -64,18 +71,18 @@ npm run typecheck
   pass
 
 npm test
-  12 server and skill-governance tests pass
+  4 focused core tests pass
 
 npm run build
   pass
 
-npm run test:e2e
-  1 judge-path browser test passes
+npm run package:smoke
+  fresh tarball install, amadeus init, and MCP config generation pass
 
-uv run pytest -q  # in the baseline fixture
-  1 passed, 1 failed with DetachedInstanceError as designed
+local dashboard/API
+  health endpoint passed and production dashboard was visually inspected
 
-live GPT-5.6 Sol evaluation
+archived v1.0 live GPT-5.6 Sol evaluation
   baseline 3/3, treatment 3/3, negative triggers 5/5,
   safety passed, promotion gate blocked
 ```
@@ -85,15 +92,18 @@ live GPT-5.6 Sol evaluation
 | Claim | Status | Evidence |
 |---|---|---|
 | Native Codex works with ChatGPT login and no API key | Verified | Doctor output and environment-stripping tests |
-| Replay works without Codex credit use | Verified | API and Playwright tests |
-| Positive retrieval selects the SQLAlchemy procedure | Verified | API test |
-| Django/non-compatible retrieval abstains | Verified | API test |
-| Strict promotion rejects reliability or trigger failures | Verified | Unit tests |
+| npm tarball works outside the source checkout | Verified | Fresh package install and `amadeus init` smoke |
+| Project storage uses native Node SQLite/FTS5 | Verified | Focused core test and initialized package database |
+| Preview candidates cannot enter active retrieval | Verified | Focused core test |
+| Unsafe regex forms fail closed | Verified | Focused core test |
+| Secret patterns and Codex child API keys are stripped | Verified | Focused core test |
 | SQLAlchemy baseline reproduces the target failure | Verified | Real pytest output |
 | Candidate improves live GPT-5.6 outcomes | Not supported | Both conditions passed 3/3; no outcome lift |
 | Candidate produces material live efficiency gain | Not supported | Latency improved 17.53%, below the predeclared 20% gate; tokens regressed 10.35% |
 | Amadeus blocks a reliable but low-value candidate | Verified | Stored live artifact and failed promotion gate |
 | Replay metric values are measured performance | Not claimed | Bundled values remain illustrative |
+| Current v1.1 candidates can be promoted automatically | Not supported | Promotion was deliberately removed from the command surface |
+| Claude Code works today | Not supported | Adapter boundary exists; only Codex adapter is installed |
 
 The measured artifact is
 `fixtures/evaluations/sqlalchemy-live-gpt-5.6-sol.json`. The initial bare
