@@ -25,7 +25,10 @@ scope is intentionally deferred.
 | Human candidate invocation | Implemented | CLI and dashboard accept a captured session or project file, recommend artifact type, collect reviewer/rationale/confirmation, and then invoke local Codex. | No background detection or automatic generation. |
 | Skill/script distinction | Implemented | Stable mechanical sources recommend `script`; contextual judgment recommends `skill`; mixed sources recommend `skill_with_script`; the human can override. | Heuristic quality needs user feedback; it is intentionally simple and inspectable. |
 | Candidate authoring rules | Implemented | Strict schema, examples/resources, safe regex validation, duplicate/no-op removal, 500-line rejection, 120-line warning, and anti-trigger warning. | No interactive editor or automated ablation evaluation. |
-| Preview governance | Implemented | Writes candidates locally, records the named human and exact rationale, marks `reviewed_preview`, and blocks automatic retrieval/runtime transfer. | Promotion is intentionally unavailable until matched evaluation is redesigned and user-approved. |
+| Preview governance | Implemented | Writes candidates locally, records source approval, and blocks active retrieval. Deterministic pre-use validation and a separate named testing approval now freeze a content hash. | Testing approval is not promotion approval. |
+| Controlled Codex testing | Implemented for explicit invocation | An approved, unchanged candidate is exposed through `.agents/skills/<name>` with implicit invocation disabled. Normal Codex can select it using `/skills` or `$skill-name`; MCP records candidate/hash/thread load proof. | A human still chooses and invokes the skill during controlled treatment. |
+| Generalized evaluation | Implemented | Stores matched baseline/treatment/negative trials, rejects treatment without load proof, computes median tokens/latency/tool calls, and applies reliability, safety, negative, value, and 20% regression gates. | The current slice records harness evidence; it does not autonomously invent test repositories or verifiers. |
+| Final promotion | Implemented | A passing live comparison becomes `evaluation_passed`; a separate named reviewer and rationale are required before creating an active version and retrieval entry. | No automatic promotion. |
 | Retrieval | Implemented for active skills | Hard compatibility/anti-regex filters, FTS5, deterministic hash similarity, safe regex, stored signals, threshold, margin, explanation, and abstention. | Only previously active skills can be returned; preview candidates cannot. |
 | Managed-run activation | Implemented | Before a captured run, Amadeus searches active skills. If one clears threshold and margin, only its body is appended to the managed Codex prompt. | No skill composition or implicit preview activation. |
 | MCP stdio | Implemented | `init` writes a project-scoped Codex MCP entry. Codex starts it on demand. Six tools cover search, explanation, resolution, feedback, active-skill loading, and outcomes. | The MCP does not create/approve candidates; those remain explicit human CLI/dashboard actions. |
@@ -203,7 +206,15 @@ local reviewed_preview
              |
              +--> human inspection
              |
-             +--> no automatic activation or retrieval
+             +--> deterministic pre-use validation
+                         |
+                         v
+                  named testing approval
+                         |
+                         v
+             frozen explicit-only Codex exposure
+                         |
+                         +--> no active retrieval or promotion
 ```
 
 The v1.0 code and evidence modeled candidate → evaluating → active → rollback /
@@ -274,7 +285,7 @@ test.
 2. Refine the skill/script heuristic and authoring prompt using that feedback.
 3. Publish `@amadeus/cli` with release metadata and macOS/Linux validation.
 4. Add a Claude Code adapter using the existing harness contract.
-5. Design a configurable, explicitly invoked matched evaluation pack before
-   restoring promotion.
+5. Exercise the generalized controlled-testing workflow on multiple real
+   repositories and refine UX from measured user acceptance.
 6. Specify the enterprise shared-store security and synchronization contract
    before building cloud state.

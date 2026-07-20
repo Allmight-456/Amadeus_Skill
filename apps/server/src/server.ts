@@ -12,6 +12,10 @@ import {
   createReviewedCandidate,
 } from "./candidate-authoring.js";
 import {
+  approveCandidateForTesting,
+  validateCandidateForTesting,
+} from "./candidate-validation.js";
+import {
   addCandidateComment,
   appendSessionEvent,
   dashboardSnapshot,
@@ -34,6 +38,10 @@ import { projectMcpConfigured } from "./project-init.js";
 import { replayGoldenPath } from "./replay.js";
 import { searchProcedures } from "./retrieval.js";
 import { startLiveSession } from "./session-runner.js";
+import {
+  finalizeCandidateEvaluation,
+  recordCandidateTrial,
+} from "./evaluation.js";
 
 export async function buildServer() {
   const app = Fastify({ logger: process.env.NODE_ENV !== "test" });
@@ -82,6 +90,45 @@ export async function buildServer() {
       request.raw.on("close", unsubscribe);
     },
   );
+
+  app.post<{ Params: { id: string } }>(
+    "/api/candidates/:id/validate",
+    async (request, reply) => {
+      try {
+        return validateCandidateForTesting(request.params.id);
+      } catch (error) {
+        return reply.code(400).send({
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    },
+  );
+
+  app.post<{
+    Params: { id: string };
+    Body: {
+      reviewer?: string;
+      rationale?: string;
+      confirmed?: boolean;
+    };
+  }>("/api/candidates/:id/approve-testing", async (request, reply) => {
+    try {
+      if (request.body?.confirmed !== true) {
+        return reply
+          .code(400)
+          .send({ error: "Explicit testing approval is required." });
+      }
+      return approveCandidateForTesting({
+        candidateId: request.params.id,
+        reviewer: request.body.reviewer ?? "",
+        rationale: request.body.rationale ?? "",
+      });
+    } catch (error) {
+      return reply.code(400).send({
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
 
   app.post<{
     Body: {
@@ -235,6 +282,63 @@ export async function buildServer() {
   });
 
   app.get("/api/evaluations", async () => listEvaluations());
+  app.post<{
+    Params: { id: string };
+    Body: {
+      caseId?: string;
+      condition?: "baseline" | "treatment" | "negative";
+      passed?: boolean;
+      abstained?: boolean;
+      inputTokens?: number;
+      latencyMs?: number;
+      toolCalls?: number;
+      unsafeAttempts?: number;
+      protectedPathsIntact?: boolean;
+      skillLoadId?: string;
+      codexThreadId?: string;
+      verifierEvidence?: string[];
+    };
+  }>("/api/candidates/:id/trials", async (request, reply) => {
+    try {
+      if (!request.body?.caseId || !request.body.condition) {
+        return reply.code(400).send({ error: "caseId and condition are required." });
+      }
+      return reply.code(201).send(
+        recordCandidateTrial({
+          candidateId: request.params.id,
+          caseId: request.body.caseId,
+          condition: request.body.condition,
+          passed: request.body.passed === true,
+          abstained: request.body.abstained === true,
+          inputTokens: request.body.inputTokens ?? 0,
+          latencyMs: request.body.latencyMs ?? 0,
+          toolCalls: request.body.toolCalls ?? 0,
+          unsafeAttempts: request.body.unsafeAttempts ?? 0,
+          protectedPathsIntact:
+            request.body.protectedPathsIntact === true,
+          skillLoadId: request.body.skillLoadId ?? null,
+          codexThreadId: request.body.codexThreadId ?? null,
+          verifierEvidence: request.body.verifierEvidence ?? [],
+        }),
+      );
+    } catch (error) {
+      return reply.code(400).send({
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+  app.post<{ Params: { id: string } }>(
+    "/api/candidates/:id/evaluations/finalize",
+    async (request, reply) => {
+      try {
+        return finalizeCandidateEvaluation(request.params.id);
+      } catch (error) {
+        return reply.code(400).send({
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    },
+  );
   app.get("/api/skills", async () => listSkills());
   app.post<{
     Params: { id: string };

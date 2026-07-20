@@ -127,6 +127,51 @@ Current tools:
 MCP can search/load only active skills. Candidate creation stays on the explicit
 human CLI/dashboard path.
 
+## Controlled candidate testing
+
+Candidate packages remain canonical under `skills/candidates/`. Before normal
+Codex can test one, run deterministic pre-use validation and record a separate
+named human approval:
+
+```bash
+npx amadeus skill validate --candidate CANDIDATE_ID
+npx amadeus skill approve-testing \
+  --candidate CANDIDATE_ID \
+  --reviewer "Human name" \
+  --reason "Why this frozen version is safe for controlled testing." \
+  --confirm
+```
+
+Approval exposes the unchanged package through `.agents/skills/<name>` while
+keeping implicit invocation disabled. Invocation happens inside normal Codex,
+not through an Amadeus terminal command:
+
+```text
+Use $skill-name for this task.
+```
+
+The candidate remains absent from active Amadeus retrieval. MCP
+`record_candidate_skill_load` records candidate ID, frozen content hash, task,
+harness, and optional Codex thread ID as treatment evidence.
+
+Baseline, treatment, and negative trials use the same generic evidence
+contract. They may be recorded by the connected harness through
+`record_candidate_trial` or by the operator through `amadeus eval record`.
+`amadeus eval finalize --candidate CANDIDATE_ID` rejects unmatched case IDs,
+treatment without load proof, missing negatives, unsafe changes, unreliable
+outcomes, insufficient value, and economic regressions of 20% or more.
+
+A passing evaluation still does not activate the skill. Final activation
+requires:
+
+```bash
+npx amadeus skill promote \
+  --candidate CANDIDATE_ID \
+  --reviewer "Human name" \
+  --reason "Why the stored matched evidence justifies activation." \
+  --confirm
+```
+
 ## Verification boundary
 
 ```bash

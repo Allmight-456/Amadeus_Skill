@@ -270,4 +270,8 @@ organization-level approval policy must be designed before that sync is built.
 
 See [docs/08_IMPLEMENTATION_DECISIONS.md](docs/08_IMPLEMENTATION_DECISIONS.md)
 for decisions and [docs/10_IMPLEMENTATION_STATUS.md](docs/10_IMPLEMENTATION_STATUS.md)
-for the precise implemented/partial/pending matrix.
+for the precise implemented/partial/pending matrix. The current controlled
+Node Sass test is documented in
+[docs/11_NODE_SASS_CONTROLLED_TEST_REPORT.md](docs/11_NODE_SASS_CONTROLLED_TEST_REPORT.md),
+and the reusable operator flow is in
+[docs/12_SKILL_WORKFLOW_GUIDE.md](docs/12_SKILL_WORKFLOW_GUIDE.md).

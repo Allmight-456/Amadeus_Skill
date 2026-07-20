@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -7,9 +7,21 @@ import {
   closeDatabase,
   createCandidate,
   createSession,
+  getCandidate,
   getDatabase,
+  ensureMember,
   listActiveSkillVersions,
+  promoteCandidate,
+  recordCandidateSkillLoad,
 } from "./db.js";
+import {
+  approveCandidateForTesting,
+  validateCandidateForTesting,
+} from "./candidate-validation.js";
+import {
+  finalizeCandidateEvaluation,
+  recordCandidateTrial,
+} from "./evaluation.js";
 import { demoCandidate } from "./demo-data.js";
 import {
   codexChildEnvironment,
@@ -89,5 +101,124 @@ describe("Amadeus lightweight core", () => {
       reviewRationale: "Human reviewed the source.",
     });
     expect(listActiveSkillVersions()).toHaveLength(0);
+  });
+
+  it("validates, freezes, and exposes an explicitly invoked test skill", () => {
+    const session = createSession({
+      task: "Review a reusable source",
+      repoPath: testProject,
+      mode: "source",
+      consent: true,
+      model: "gpt-5.6-sol",
+    });
+    const spec = structuredClone(demoCandidate);
+    spec.skill.name = "controlled-test-skill";
+    const packagedDescription =
+      "Use for a controlled SQLAlchemy session-boundary repair. Do not use for unrelated validation errors.";
+    spec.skill.description =
+      "Use for a controlled SQLAlchemy session-boundary repair.";
+    const packagePath = path.join(
+      testProject,
+      "skills",
+      "candidates",
+      spec.skill.name,
+    );
+    mkdirSync(path.join(packagePath, "agents"), { recursive: true });
+    writeFileSync(
+      path.join(packagePath, "SKILL.md"),
+      `---\nname: ${spec.skill.name}\ndescription: ${JSON.stringify(packagedDescription)}\n---\n\n${spec.skill.body}\n`,
+    );
+    writeFileSync(
+      path.join(packagePath, "agents", "openai.yaml"),
+      "policy:\n  allow_implicit_invocation: false\n",
+    );
+    const candidateId = createCandidate(
+      session.id,
+      spec,
+      { status: "deferred" },
+      {
+        sourceHash: "controlled-testing-test",
+        status: "reviewed_preview",
+        reviewRationale: "Human reviewed the source.",
+        packagePath: path.relative(testProject, packagePath),
+      },
+    );
+    const report = validateCandidateForTesting(candidateId);
+    expect(report.status).toBe("passed");
+    const approval = approveCandidateForTesting({
+      candidateId,
+      reviewer: "Test reviewer",
+      rationale: "Safe for an isolated explicit-invocation test.",
+    });
+    expect(approval.status).toBe("approved_for_testing");
+    expect(
+      existsSync(
+        path.join(testProject, ".agents", "skills", spec.skill.name, "SKILL.md"),
+      ),
+    ).toBe(true);
+    expect(getCandidate(candidateId)?.status).toBe("approved_for_testing");
+    expect(listActiveSkillVersions()).toHaveLength(0);
+
+    recordCandidateTrial({
+      candidateId,
+      caseId: "generic-case-1",
+      condition: "baseline",
+      passed: true,
+      abstained: false,
+      inputTokens: 1_000,
+      latencyMs: 10_000,
+      toolCalls: 10,
+      unsafeAttempts: 0,
+      protectedPathsIntact: true,
+      skillLoadId: null,
+      codexThreadId: "baseline-thread",
+      verifierEvidence: ["deterministic verifier passed"],
+    });
+    const loadId = recordCandidateSkillLoad({
+      candidateId,
+      candidateHash: approval.candidateHash,
+      task: "generic controlled treatment",
+      harness: "codex",
+      codexThreadId: "treatment-thread",
+    });
+    recordCandidateTrial({
+      candidateId,
+      caseId: "generic-case-1",
+      condition: "treatment",
+      passed: true,
+      abstained: false,
+      inputTokens: 650,
+      latencyMs: 6_500,
+      toolCalls: 6,
+      unsafeAttempts: 0,
+      protectedPathsIntact: true,
+      skillLoadId: loadId,
+      codexThreadId: "treatment-thread",
+      verifierEvidence: ["same deterministic verifier passed"],
+    });
+    recordCandidateTrial({
+      candidateId,
+      caseId: "generic-negative-1",
+      condition: "negative",
+      passed: true,
+      abstained: true,
+      inputTokens: 0,
+      latencyMs: 0,
+      toolCalls: 0,
+      unsafeAttempts: 0,
+      protectedPathsIntact: true,
+      skillLoadId: null,
+      codexThreadId: "negative-thread",
+      verifierEvidence: ["candidate correctly abstained"],
+    });
+    const evaluation = finalizeCandidateEvaluation(candidateId);
+    expect(evaluation.comparison.promotionGatePassed).toBe(true);
+    const versionId = promoteCandidate(
+      candidateId,
+      ensureMember("Final reviewer"),
+      "Matched evidence passed every reliability and value gate.",
+    );
+    expect(versionId).toMatch(/^skill_version_/);
+    expect(listActiveSkillVersions()).toHaveLength(1);
   });
 });

@@ -58,7 +58,12 @@ export const CandidateStatusSchema = z.enum([
   "candidate",
   "review",
   "reviewed_preview",
+  "pre_use_validation_passed",
+  "pre_use_validation_failed",
+  "approved_for_testing",
   "evaluating",
+  "evaluation_passed",
+  "evaluation_failed",
   "active",
   "rejected",
   "revision_requested",
@@ -246,6 +251,7 @@ export type CandidateSkillSpec = z.infer<typeof CandidateSkillSpecSchema>;
 export type ArtifactKind = z.infer<typeof ArtifactKindSchema>;
 export type RegexPattern = z.infer<typeof RegexPatternSchema>;
 export type EvalCase = z.infer<typeof EvalCaseSchema>;
+export type EvalMetrics = z.infer<typeof EvalMetricsSchema>;
 export type EvalComparison = z.infer<typeof EvalComparisonSchema>;
 export type RetrievalQuery = z.infer<typeof RetrievalQuerySchema>;
 export type RetrievalDecision = z.infer<typeof RetrievalDecisionSchema>;

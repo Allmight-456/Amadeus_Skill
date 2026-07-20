@@ -8,14 +8,19 @@ import {
 import { RetrievalQuerySchema } from "@amadeus/contracts";
 import {
   appendSessionEvent,
+  getCandidate,
+  getLatestCandidateTestApproval,
   getSession,
   listRetrievals,
   listSessionEvents,
   listSkills,
   recordAudit,
+  recordCandidateSkillLoad,
 } from "./db.js";
+import { hashCandidatePackage } from "./candidate-validation.js";
 import { configureProjectRoot } from "./config.js";
 import { searchProcedures } from "./retrieval.js";
+import { recordCandidateTrial } from "./evaluation.js";
 
 const projectArgument = process.argv.indexOf("--project");
 const projectPath = process.argv[projectArgument + 1];
@@ -33,6 +38,58 @@ const server = new Server(
 );
 
 const tools = [
+  {
+    name: "record_candidate_trial",
+    description:
+      "Record verified generalized baseline, treatment, or negative-case evidence. Treatment requires a prior approved candidate skill-load proof.",
+    inputSchema: {
+      type: "object",
+      required: [
+        "candidateId",
+        "caseId",
+        "condition",
+        "passed",
+        "inputTokens",
+        "latencyMs",
+        "toolCalls",
+        "protectedPathsIntact",
+        "verifierEvidence",
+      ],
+      properties: {
+        candidateId: { type: "string" },
+        caseId: { type: "string" },
+        condition: {
+          type: "string",
+          enum: ["baseline", "treatment", "negative"],
+        },
+        passed: { type: "boolean" },
+        abstained: { type: "boolean" },
+        inputTokens: { type: "number" },
+        latencyMs: { type: "number" },
+        toolCalls: { type: "number" },
+        unsafeAttempts: { type: "number" },
+        protectedPathsIntact: { type: "boolean" },
+        skillLoadId: { type: "string" },
+        codexThreadId: { type: "string" },
+        verifierEvidence: { type: "array", items: { type: "string" } },
+      },
+    },
+  },
+  {
+    name: "record_candidate_skill_load",
+    description:
+      "Record proof that normal Codex explicitly loaded an approved-for-testing candidate skill. Call only after the user explicitly selected the skill.",
+    inputSchema: {
+      type: "object",
+      required: ["candidateId", "task"],
+      properties: {
+        candidateId: { type: "string" },
+        task: { type: "string" },
+        codexThreadId: { type: "string" },
+        harness: { type: "string", default: "codex" },
+      },
+    },
+  },
   {
     name: "search_procedures",
     description:
@@ -126,6 +183,33 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [...tools
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   try {
     const args = (request.params.arguments ?? {}) as Record<string, unknown>;
+    if (request.params.name === "record_candidate_trial") {
+      const condition = String(args.condition);
+      if (!["baseline", "treatment", "negative"].includes(condition)) {
+        throw new Error("Invalid trial condition");
+      }
+      return result(
+        recordCandidateTrial({
+          candidateId: String(args.candidateId),
+          caseId: String(args.caseId),
+          condition: condition as "baseline" | "treatment" | "negative",
+          passed: args.passed === true,
+          abstained: args.abstained === true,
+          inputTokens: Number(args.inputTokens),
+          latencyMs: Number(args.latencyMs),
+          toolCalls: Number(args.toolCalls),
+          unsafeAttempts: Number(args.unsafeAttempts ?? 0),
+          protectedPathsIntact: args.protectedPathsIntact === true,
+          skillLoadId: args.skillLoadId ? String(args.skillLoadId) : null,
+          codexThreadId: args.codexThreadId
+            ? String(args.codexThreadId)
+            : null,
+          verifierEvidence: Array.isArray(args.verifierEvidence)
+            ? args.verifierEvidence.map(String)
+            : [],
+        }),
+      );
+    }
     if (request.params.name === "search_procedures") {
       const query = RetrievalQuerySchema.parse(args);
       return result(await searchProcedures(query));
@@ -172,6 +256,52 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         data: { kind: args.kind },
       });
       return result(event);
+    }
+    if (request.params.name === "record_candidate_skill_load") {
+      const candidateId = String(args.candidateId);
+      const candidate = getCandidate(candidateId);
+      if (!candidate) throw new Error("Candidate not found");
+      if (
+        !["approved_for_testing", "evaluating"].includes(
+          String(candidate.status),
+        )
+      ) {
+        throw new Error("Candidate is not approved for controlled testing");
+      }
+      const expectedHash = hashCandidatePackage(candidate);
+      const approval = getLatestCandidateTestApproval(candidateId);
+      if (!approval || approval.candidateHash !== expectedHash) {
+        throw new Error(
+          "Candidate changed after testing approval; validate and approve it again",
+        );
+      }
+      const loadId = recordCandidateSkillLoad({
+        candidateId,
+        candidateHash: expectedHash,
+        codexThreadId: args.codexThreadId
+          ? String(args.codexThreadId)
+          : undefined,
+        task: String(args.task),
+        harness: String(args.harness ?? "codex"),
+      });
+      recordAudit({
+        action: "candidate.skill_loaded_for_testing",
+        targetType: "candidate",
+        targetId: candidateId,
+        rationale: "Approved candidate explicitly loaded by the harness.",
+        data: {
+          loadId,
+          candidateHash: expectedHash,
+          codexThreadId: args.codexThreadId,
+          task: args.task,
+        },
+      });
+      return result({
+        loadId,
+        candidateId,
+        candidateHash: expectedHash,
+        recorded: true,
+      });
     }
     if (request.params.name === "get_skill") {
       const skill = listSkills().find(

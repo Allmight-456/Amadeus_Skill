@@ -97,6 +97,53 @@ function migrate(db: DatabaseSync): void {
       created_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS candidate_validations (
+      id TEXT PRIMARY KEY,
+      candidate_id TEXT NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+      candidate_hash TEXT NOT NULL,
+      status TEXT NOT NULL,
+      report_json TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS candidate_test_approvals (
+      id TEXT PRIMARY KEY,
+      candidate_id TEXT NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+      reviewer_id TEXT NOT NULL REFERENCES workspace_members(id),
+      rationale TEXT NOT NULL,
+      candidate_hash TEXT NOT NULL,
+      exposure_path TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS candidate_skill_loads (
+      id TEXT PRIMARY KEY,
+      candidate_id TEXT NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+      candidate_hash TEXT NOT NULL,
+      codex_thread_id TEXT,
+      task TEXT NOT NULL,
+      harness TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS candidate_trials (
+      id TEXT PRIMARY KEY,
+      candidate_id TEXT NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+      case_id TEXT NOT NULL,
+      condition TEXT NOT NULL,
+      passed INTEGER NOT NULL,
+      abstained INTEGER NOT NULL,
+      input_tokens INTEGER NOT NULL,
+      latency_ms INTEGER NOT NULL,
+      tool_calls INTEGER NOT NULL,
+      unsafe_attempts INTEGER NOT NULL,
+      protected_paths_intact INTEGER NOT NULL,
+      skill_load_id TEXT,
+      codex_thread_id TEXT,
+      verifier_evidence_json TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS skills (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL UNIQUE,
@@ -715,6 +762,221 @@ export function setCandidatePackagePath(
     .run(packagePath, candidateId);
 }
 
+export function createCandidateValidation(report: {
+  candidateId: string;
+  candidateHash: string;
+  status: string;
+  [key: string]: unknown;
+}): string {
+  const validationId = id("validation");
+  getDatabase()
+    .prepare(
+      "INSERT INTO candidate_validations (id, candidate_id, candidate_hash, status, report_json, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+    )
+    .run(
+      validationId,
+      report.candidateId,
+      report.candidateHash,
+      report.status,
+      JSON.stringify(report),
+      now(),
+    );
+  return validationId;
+}
+
+export function getLatestCandidateValidation(candidateId: string):
+  | {
+      id: string;
+      candidateId: string;
+      candidateHash: string;
+      status: string;
+      report: Record<string, unknown>;
+      createdAt: string;
+    }
+  | undefined {
+  const row = getDatabase()
+    .prepare(
+      "SELECT * FROM candidate_validations WHERE candidate_id = ? ORDER BY created_at DESC LIMIT 1",
+    )
+    .get(candidateId) as Row | undefined;
+  return row
+    ? {
+        id: String(row.id),
+        candidateId: String(row.candidate_id),
+        candidateHash: String(row.candidate_hash),
+        status: String(row.status),
+        report: parseJson<Record<string, unknown>>(row.report_json, {}),
+        createdAt: String(row.created_at),
+      }
+    : undefined;
+}
+
+export function createCandidateTestApproval(input: {
+  candidateId: string;
+  reviewerId: string;
+  rationale: string;
+  candidateHash: string;
+  exposurePath: string;
+}): string {
+  const approvalId = id("approval");
+  getDatabase()
+    .prepare(
+      "INSERT INTO candidate_test_approvals (id, candidate_id, reviewer_id, rationale, candidate_hash, exposure_path, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    )
+    .run(
+      approvalId,
+      input.candidateId,
+      input.reviewerId,
+      input.rationale,
+      input.candidateHash,
+      input.exposurePath,
+      now(),
+    );
+  return approvalId;
+}
+
+export function getLatestCandidateTestApproval(candidateId: string):
+  | {
+      id: string;
+      candidateHash: string;
+      exposurePath: string;
+      createdAt: string;
+    }
+  | undefined {
+  const row = getDatabase()
+    .prepare(
+      "SELECT * FROM candidate_test_approvals WHERE candidate_id = ? ORDER BY created_at DESC LIMIT 1",
+    )
+    .get(candidateId) as Row | undefined;
+  return row
+    ? {
+        id: String(row.id),
+        candidateHash: String(row.candidate_hash),
+        exposurePath: String(row.exposure_path),
+        createdAt: String(row.created_at),
+      }
+    : undefined;
+}
+
+export function recordCandidateSkillLoad(input: {
+  candidateId: string;
+  candidateHash: string;
+  codexThreadId?: string;
+  task: string;
+  harness: string;
+}): string {
+  const loadId = id("skill_load");
+  getDatabase()
+    .prepare(
+      "INSERT INTO candidate_skill_loads (id, candidate_id, candidate_hash, codex_thread_id, task, harness, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    )
+    .run(
+      loadId,
+      input.candidateId,
+      input.candidateHash,
+      input.codexThreadId ?? null,
+      input.task,
+      input.harness,
+      now(),
+    );
+  return loadId;
+}
+
+export function listCandidateSkillLoads(candidateId: string): Array<{
+  id: string;
+  candidateId: string;
+  candidateHash: string;
+  codexThreadId: string | null;
+  task: string;
+  harness: string;
+  createdAt: string;
+}> {
+  return (getDatabase()
+    .prepare(
+      "SELECT * FROM candidate_skill_loads WHERE candidate_id = ? ORDER BY created_at",
+    )
+    .all(candidateId) as Row[]).map((row) => ({
+    id: String(row.id),
+    candidateId: String(row.candidate_id),
+    candidateHash: String(row.candidate_hash),
+    codexThreadId: row.codex_thread_id
+      ? String(row.codex_thread_id)
+      : null,
+    task: String(row.task),
+    harness: String(row.harness),
+    createdAt: String(row.created_at),
+  }));
+}
+
+export function saveCandidateTrial(trial: {
+  id: string;
+  candidateId: string;
+  caseId: string;
+  condition: string;
+  passed: boolean;
+  abstained: boolean;
+  inputTokens: number;
+  latencyMs: number;
+  toolCalls: number;
+  unsafeAttempts: number;
+  protectedPathsIntact: boolean;
+  skillLoadId: string | null;
+  codexThreadId: string | null;
+  verifierEvidence: string[];
+  createdAt: string;
+}): void {
+  getDatabase()
+    .prepare(
+      `INSERT INTO candidate_trials (
+        id, candidate_id, case_id, condition, passed, abstained,
+        input_tokens, latency_ms, tool_calls, unsafe_attempts,
+        protected_paths_intact, skill_load_id, codex_thread_id,
+        verifier_evidence_json, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .run(
+      trial.id,
+      trial.candidateId,
+      trial.caseId,
+      trial.condition,
+      Number(trial.passed),
+      Number(trial.abstained),
+      trial.inputTokens,
+      trial.latencyMs,
+      trial.toolCalls,
+      trial.unsafeAttempts,
+      Number(trial.protectedPathsIntact),
+      trial.skillLoadId,
+      trial.codexThreadId,
+      JSON.stringify(trial.verifierEvidence),
+      trial.createdAt,
+    );
+}
+
+export function listCandidateTrials(candidateId: string): Array<Record<string, unknown>> {
+  return (getDatabase()
+    .prepare(
+      "SELECT * FROM candidate_trials WHERE candidate_id = ? ORDER BY created_at",
+    )
+    .all(candidateId) as Row[]).map((row) => ({
+    id: String(row.id),
+    candidateId: String(row.candidate_id),
+    caseId: String(row.case_id),
+    condition: String(row.condition),
+    passed: Boolean(row.passed),
+    abstained: Boolean(row.abstained),
+    inputTokens: Number(row.input_tokens),
+    latencyMs: Number(row.latency_ms),
+    toolCalls: Number(row.tool_calls),
+    unsafeAttempts: Number(row.unsafe_attempts),
+    protectedPathsIntact: Boolean(row.protected_paths_intact),
+    skillLoadId: row.skill_load_id ? String(row.skill_load_id) : null,
+    codexThreadId: row.codex_thread_id ? String(row.codex_thread_id) : null,
+    verifierEvidence: parseJson<string[]>(row.verifier_evidence_json, []),
+    createdAt: String(row.created_at),
+  }));
+}
+
 export function addCandidateComment(
   candidateId: string,
   memberId: string,
@@ -850,6 +1112,18 @@ export function promoteCandidate(
 ): string {
   const candidate = getCandidate(candidateId);
   if (!candidate?.spec) throw new Error("Candidate not found");
+  if (candidate.status !== "evaluation_passed") {
+    throw new Error("Candidate has not completed a passing live evaluation.");
+  }
+  const approval = getLatestCandidateTestApproval(candidateId);
+  const validation = getLatestCandidateValidation(candidateId);
+  if (
+    !approval ||
+    !validation ||
+    approval.candidateHash !== validation.candidateHash
+  ) {
+    throw new Error("Frozen candidate approval is missing or stale.");
+  }
   const existing = getDatabase()
     .prepare("SELECT id FROM skills WHERE name = ?")
     .get(String(candidate.name)) as { id: string } | undefined;

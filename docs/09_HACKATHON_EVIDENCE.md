@@ -102,14 +102,21 @@ archived v1.0 live GPT-5.6 Sol evaluation
 | Candidate produces material live efficiency gain | Not supported | Latency improved 17.53%, below the predeclared 20% gate; tokens regressed 10.35% |
 | Amadeus blocks a reliable but low-value candidate | Verified | Stored live artifact and failed promotion gate |
 | Replay metric values are measured performance | Not claimed | Bundled values remain illustrative |
-| Current v1.1 candidates can be promoted automatically | Not supported | Promotion was deliberately removed from the command surface |
+| Current v1.1 candidates can promote themselves automatically | Not supported | Promotion requires a passing measured gate plus named human approval and rationale |
 | Claude Code works today | Not supported | Adapter boundary exists; only Codex adapter is installed |
+| An approved v1.1 skill can be loaded by normal Codex with proof | Verified | Node Sass treatment recorded frozen-hash load `skill_load_c27b05b0-3e1b-40a2-90f4-3acd5731a355` |
+| The Node Sass candidate has earned final promotion | Not supported | One matched pair passed, but tokens regressed by more than 20% and no negative trial is stored |
 
 The measured artifact is
 `fixtures/evaluations/sqlalchemy-live-gpt-5.6-sol.json`. The initial bare
 `gpt-5.6` attempt is retained only as failed infrastructure evidence: the
 ChatGPT-authenticated CLI rejected that alias before usage. The corrected run
 uses the locally advertised `gpt-5.6-sol` frontier coding model.
+
+The separate v1.1 Node Sass controlled test is documented in
+`docs/11_NODE_SASS_CONTROLLED_TEST_REPORT.md`. It is real stored trial
+evidence, but it is deliberately not described as a completed promotion
+evaluation.
 
 ## `/feedback` receipt
 

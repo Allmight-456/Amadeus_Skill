@@ -190,3 +190,20 @@ the center of development unless the owner explicitly asks for them.
 - No Playwright/E2E or new live Codex candidate-generation acceptance was run.
 - Archived v1.0 evaluation numbers remain historical evidence and are not
   current v1.1 performance claims.
+# 2026-07-20 — Candidate testing integration
+
+- The chat interface did not make the copyable prompt boundary sufficiently
+  clear. The user could not reliably distinguish the fenced code block from
+  the explanatory instructions below it. For operational handoffs, label
+  copyable content explicitly (for example, “COPY FROM HERE” / “END COPY”) and
+  avoid relying on code-block styling alone.
+- Codex skill discovery is cleanest when Amadeus exposes an approved frozen
+  package through the documented repository `.agents/skills` location.
+- Explicit `$skill-name` invocation plus
+  `policy.allow_implicit_invocation: false` provides the required testing
+  boundary without a terminal-based prompt injection.
+- Native Codex does not give Amadeus passive proof of every skill file load, so
+  the current controlled-test design records an explicit MCP load event tied to
+  the approved candidate hash and optional Codex thread ID.
+- Long-running `codex exec` candidate generation needs periodic elapsed-time
+  output; five-second progress reporting was added to the CLI.

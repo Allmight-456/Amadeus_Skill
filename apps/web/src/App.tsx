@@ -964,6 +964,12 @@ function Candidates({
   const candidate = candidates[0];
   const session = sessions.find((value) => value.id === candidate?.sessionId);
   const [comment, setComment] = useState("");
+  const [testingReviewer, setTestingReviewer] = useState(
+    members[0]?.name ?? "",
+  );
+  const [testingRationale, setTestingRationale] = useState("");
+  const [promotionRationale, setPromotionRationale] = useState("");
+  const [governanceBusy, setGovernanceBusy] = useState(false);
 
   const addComment = async () => {
     if (!candidate || !comment.trim()) return;
@@ -975,6 +981,114 @@ function Candidates({
     setComment("");
     setNotice("Reviewer note recorded in the audit workspace.");
     await refresh();
+  };
+
+  const validateForTesting = async () => {
+    if (!candidate) return;
+    setGovernanceBusy(true);
+    try {
+      const response = await fetch(
+        `${API}/api/candidates/${candidate.id}/validate`,
+        { method: "POST" },
+      );
+      const body = await response.json();
+      if (!response.ok) {
+        setNotice(body.error ?? "Pre-use validation failed.");
+        return;
+      }
+      const passed = body.checks?.filter(
+        (check: { passed: boolean }) => check.passed,
+      ).length;
+      setNotice(
+        `Pre-use validation ${body.status}: ${passed}/${body.checks?.length ?? 0} checks passed.`,
+      );
+      await refresh();
+    } finally {
+      setGovernanceBusy(false);
+    }
+  };
+
+  const approveForTesting = async () => {
+    if (!candidate || !testingReviewer.trim() || !testingRationale.trim()) {
+      setNotice("Reviewer name and testing rationale are required.");
+      return;
+    }
+    setGovernanceBusy(true);
+    try {
+      const response = await fetch(
+        `${API}/api/candidates/${candidate.id}/approve-testing`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            reviewer: testingReviewer,
+            rationale: testingRationale,
+            confirmed: true,
+          }),
+        },
+      );
+      const body = await response.json();
+      if (!response.ok) {
+        setNotice(body.error ?? "Testing approval failed.");
+        return;
+      }
+      setNotice(
+        `Approved and exposed to normal Codex. Explicitly invoke ${body.invocation}.`,
+      );
+      await refresh();
+    } finally {
+      setGovernanceBusy(false);
+    }
+  };
+
+  const finalizeEvaluation = async () => {
+    if (!candidate) return;
+    setGovernanceBusy(true);
+    try {
+      const response = await fetch(
+        `${API}/api/candidates/${candidate.id}/evaluations/finalize`,
+        { method: "POST" },
+      );
+      const body = await response.json();
+      setNotice(
+        response.ok
+          ? `Evaluation finalized: ${body.comparison?.promotionGatePassed ? "gate passed" : "gate blocked"}.`
+          : body.error ?? "Evaluation could not be finalized.",
+      );
+      if (response.ok) await refresh();
+    } finally {
+      setGovernanceBusy(false);
+    }
+  };
+
+  const promoteCandidate = async () => {
+    if (!candidate || !members[0]?.id || !promotionRationale.trim()) {
+      setNotice("A named reviewer and final promotion rationale are required.");
+      return;
+    }
+    setGovernanceBusy(true);
+    try {
+      const response = await fetch(
+        `${API}/api/candidates/${candidate.id}/promote`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            actorId: members[0].id,
+            rationale: promotionRationale,
+          }),
+        },
+      );
+      const body = await response.json();
+      setNotice(
+        response.ok
+          ? `Active skill version created: ${body.versionId}.`
+          : body.error ?? "Promotion failed.",
+      );
+      if (response.ok) await refresh();
+    } finally {
+      setGovernanceBusy(false);
+    }
   };
 
   return (
@@ -1128,6 +1242,66 @@ function Candidates({
             <div className="evidence-card danger">
               <ShieldCheck size={15} />
               <span>Not available to autonomous retrieval</span>
+            </div>
+          </section>
+          <section>
+            <Label>Controlled testing gate</Label>
+            <div className="comment-box">
+              <button
+                disabled={governanceBusy}
+                onClick={() => void validateForTesting()}
+              >
+                Run pre-use validation
+              </button>
+              <input
+                value={testingReviewer}
+                onChange={(event) => setTestingReviewer(event.target.value)}
+                placeholder="Reviewer name"
+              />
+              <textarea
+                value={testingRationale}
+                onChange={(event) => setTestingRationale(event.target.value)}
+                placeholder="Why is this frozen version safe for controlled testing?"
+              />
+              <button
+                disabled={
+                  governanceBusy ||
+                  candidate.status !== "pre_use_validation_passed"
+                }
+                onClick={() => void approveForTesting()}
+              >
+                Approve for controlled testing
+              </button>
+              <small>
+                Approval exposes this exact candidate to normal Codex with
+                implicit invocation disabled.
+              </small>
+              <button
+                disabled={
+                  governanceBusy ||
+                  !["evaluating", "approved_for_testing"].includes(
+                    candidate.status,
+                  )
+                }
+                onClick={() => void finalizeEvaluation()}
+              >
+                Finalize matched evaluation
+              </button>
+              <textarea
+                value={promotionRationale}
+                onChange={(event) => setPromotionRationale(event.target.value)}
+                placeholder="Final human promotion rationale"
+              />
+              <button
+                disabled={
+                  governanceBusy ||
+                  candidate.status !== "evaluation_passed" ||
+                  !promotionRationale.trim()
+                }
+                onClick={() => void promoteCandidate()}
+              >
+                Approve final promotion
+              </button>
             </div>
           </section>
           <section>
