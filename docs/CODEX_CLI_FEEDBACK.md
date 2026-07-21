@@ -190,3 +190,86 @@ the center of development unless the owner explicitly asks for them.
 - No Playwright/E2E or new live Codex candidate-generation acceptance was run.
 - Archived v1.0 evaluation numbers remain historical evidence and are not
   current v1.1 performance claims.
+
+---
+
+# Implementation-session feedback - 2026-07-20
+
+## Context and provenance
+
+- `/feedback` receipt: not submitted in this session
+- Product status: Phase 1 requirements checklist started; live acceptance is
+  blocked until the local Codex CLI is authenticated with ChatGPT
+
+## What happened in this session
+
+- Verified local Node and npm requirements from the user's shell:
+  `node v24.18.0` and `npm 12.0.1`.
+- Installed workspace dependencies with `npm install --no-audit --no-fund`.
+- Fixed Git's local ownership block by adding this repository to
+  `safe.directory`.
+- Ran `npm run build` and `npm run verify`; the focused core suite passes.
+- Ran `amadeus init` and confirmed `.amadeus/amadeus.db`,
+  `amadeus.config.json`, and `.codex/config.toml` were created.
+- Fixed the Windows package smoke path and verified a fresh tarball install
+  plus `amadeus init`.
+- Added README first-acceptance and troubleshooting guidance, and ignored the
+  machine-local `.codex/` MCP config in this development repository.
+- Started the local dashboard through the built CLI and verified
+  `http://127.0.0.1:8787/api/health`.
+- Verified the consent gate: `amadeus run` without `--consent` fails closed.
+- Verified a consented run creates a session and records retrieval before
+  failing closed because Codex is not authenticated.
+- Verified a later operator-shell live attempt reached Codex thread startup but
+  failed because `gpt-5.6-sol` requires a newer Codex CLI than `0.142.4`.
+- Upgraded global `@openai/codex` to `0.144.6`; the upgraded CLI now needs
+  ChatGPT login renewal before live acceptance can continue.
+- After renewed operator-shell login, live capture session
+  `session_c55d5315-da69-491b-86c1-fbcf7fb0a32c` completed with thread
+  `019f80c5-738d-7252-8bf4-cec10464adc9`, a documentation patch, and
+  `npm run verify` evidence.
+- A failed non-interactive candidate-generation attempt showed that resolution
+  evidence could be attached before generation failure. Candidate creation now
+  generates and validates the artifact before writing new review/candidate
+  state.
+
+## Codex CLI behavior observed
+
+On this Windows machine, PowerShell could run `codex --version`, but Node
+child-process spawning initially reported `spawnSync codex ENOENT`. The
+installed Codex command is exposed through npm shims under
+`C:\Users\Hello!!!\AppData\Roaming\npm`, and the PowerShell shim works when
+invoked explicitly.
+
+Amadeus now prefers the Windows `codex.ps1` shim and invokes it through
+PowerShell, so `amadeus doctor` correctly reports `codex-cli 0.142.4` and
+`modelAvailable: true` for `gpt-5.6-sol`.
+
+The cached model list advertising `gpt-5.6-sol` was not sufficient proof that
+the installed CLI could execute it. A live attempt produced a model-side
+`requires a newer version of Codex` error. The package manager reported latest
+`@openai/codex` as `0.144.6`, and the global upgrade completed with only a
+non-fatal cleanup warning for an old package directory.
+
+The package smoke script hit the same class of Windows issue when spawning
+`npm` and generated `.bin` shims directly. Running npm through `cmd.exe` and
+starting the installed Amadeus CLI via `node dist/cli.js` made the fresh
+tarball install check pass.
+
+## Current boundary
+
+After the CLI upgrade, ChatGPT login was renewed in the user's operator shell
+and live capture completed. Candidate generation still has to be run from that
+authenticated shell because this non-interactive command environment receives
+`Not logged in`.
+
+Run from that shell:
+
+```powershell
+codex login status
+npm run amadeus -- doctor
+```
+
+Expected readiness is ChatGPT authentication, `liveReady: true`, and
+`apiKeyUsed: false`. The project still must not request or store an OpenAI API
+key.

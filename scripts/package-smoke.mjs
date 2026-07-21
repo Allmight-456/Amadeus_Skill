@@ -14,13 +14,12 @@ const npmEnvironment = {
   npm_config_cache: path.join(temp, "npm-cache"),
 };
 
-execFileSync("npm", ["run", "package:prepare"], {
+runNpm(["run", "package:prepare"], {
   cwd: root,
   env: npmEnvironment,
   stdio: "inherit",
 });
-const packOutput = execFileSync(
-  "npm",
+const packOutput = runNpm(
   [
     "pack",
     "--workspace",
@@ -40,19 +39,24 @@ if (!filename) throw new Error("npm pack did not return a package filename.");
 const tarball = path.join(temp, filename);
 
 execFileSync("git", ["init", "-q", temp]);
-execFileSync("npm", ["init", "-y"], {
+runNpm(["init", "-y"], {
   cwd: temp,
   env: npmEnvironment,
   stdio: "ignore",
 });
-execFileSync("npm", ["install", tarball], {
+runNpm(["install", tarball], {
   cwd: temp,
   env: npmEnvironment,
   stdio: "inherit",
 });
 execFileSync(
-  path.join(temp, "node_modules", ".bin", "amadeus"),
-  ["--project", temp, "init"],
+  process.execPath,
+  [
+    path.join(temp, "node_modules", "@amadeus", "cli", "dist", "cli.js"),
+    "--project",
+    temp,
+    "init",
+  ],
   { cwd: temp, stdio: "inherit" },
 );
 
@@ -64,3 +68,10 @@ if (!codexConfig.includes("[mcp_servers.amadeus]")) {
   throw new Error("Package smoke failed: MCP configuration was not generated.");
 }
 process.stdout.write(`Package smoke passed in ${temp}.\n`);
+
+function runNpm(args, options) {
+  if (process.platform !== "win32") {
+    return execFileSync("npm", args, options);
+  }
+  return execFileSync("cmd.exe", ["/d", "/s", "/c", ["npm", ...args].join(" ")], options);
+}

@@ -81,6 +81,61 @@ npx amadeus doctor
 When working from this source checkout, replace `npx amadeus` below with
 `npm run amadeus --`.
 
+## First local acceptance run
+
+Use this sequence before implementing new product features:
+
+```bash
+npm install
+npm run build
+npm run amadeus -- init
+npm run amadeus -- doctor
+```
+
+`doctor` must report:
+
+```text
+codex.installed = true
+codex.authenticated = true
+codex.authMethod = chatgpt
+codex.modelAvailable = true
+codex.liveReady = true
+apiKeyUsed = false
+```
+
+If `authenticated` is false, run `codex login` and sign in with ChatGPT. Do
+not configure an OpenAI API key for Amadeus.
+
+After `doctor` is live-ready, run one small captured task:
+
+```bash
+npm run amadeus -- run \
+  --repo . \
+  --task "Inspect this repository and make one small safe documentation improvement, then run the relevant verifier." \
+  --consent
+```
+
+Then create a reviewed preview from the returned session:
+
+```bash
+npm run amadeus -- skill create \
+  --from-session SESSION_ID \
+  --kind skill \
+  --reviewer "Human name" \
+  --reason "Verified reusable workflow from the first local acceptance run." \
+  --confirm
+```
+
+Inspect the result:
+
+```bash
+npm run amadeus -- dashboard
+```
+
+The acceptance pass is complete only when the saved artifact is a
+`reviewed_preview`, has a human review record, and is not retrieved
+automatically by a later run.
+
 ## Manual workflow
 
 ### 1. Capture a new Codex run
@@ -245,6 +300,68 @@ npm run package:smoke
 
 Manual user acceptance is still required. The recommended acceptance sequence
 is `init` → `doctor` → `run` → `skill create` → `dashboard inspection`.
+
+## Troubleshooting
+
+### `doctor` says Codex is not authenticated
+
+Run:
+
+```bash
+codex login
+codex login status
+npm run amadeus -- doctor
+```
+
+The expected auth method is ChatGPT. API-key authentication is intentionally
+not live-ready for this project.
+
+If one terminal reports ChatGPT login but another process reports `Not logged
+in`, run the acceptance workflow from the terminal where `codex login status`
+is successful. Codex authentication can be tied to the local execution context.
+
+### `doctor` says Codex is missing on Windows
+
+Codex is often installed through npm shims such as `codex.ps1`. Current
+Amadeus resolves that shim and runs it through PowerShell. If `codex --version`
+works in your shell but `doctor` still cannot see it, confirm that the npm
+global bin directory is on `PATH`.
+
+### `run` fails without `--consent`
+
+That is expected. Capture is session-scoped and opt-in:
+
+```bash
+npm run amadeus -- run --repo . --task "..." --consent
+```
+
+### `run --consent` creates a failed session
+
+Check `doctor`. If `liveReady` is false, Amadeus records the session and fails
+closed rather than launching an unauthenticated or unsupported Codex run.
+
+If the captured session says `gpt-5.6-sol` requires a newer Codex CLI, upgrade
+Codex and then renew login:
+
+```bash
+npm install -g @openai/codex@latest
+codex login
+npm run amadeus -- doctor
+```
+
+### `skill create` refuses to run
+
+Candidate generation requires a completed source, reviewer name, rationale,
+and explicit confirmation. For non-interactive use, include:
+
+```bash
+--reviewer "Human name" --reason "Why this is reusable" --confirm
+```
+
+### A generated preview is not retrieved
+
+That is the intended safety boundary. `reviewed_preview` candidates are local
+inspection artifacts, not active procedural memory.
 
 ## Later distribution and enterprise sharing
 
