@@ -287,3 +287,34 @@ the center of development unless the owner explicitly asks for them.
 - Generated infographic text needs visual inspection and iteration. A first
   render misspelled `MCP stdio`; the corrected final asset was verified before
   it was added to the repository.
+
+# 2026-07-21 — Clipboard image paste gap
+
+- Drag-and-drop image attachment works in Codex CLI, but copy-paste of an
+  image into the composer does not. The same image content should be accepted
+  from the clipboard so users do not need to switch input methods.
+- This matters because clipboard paste is the expected default workflow for
+  quick evidence capture. When it fails silently, the user has to discover the
+  fallback drag-and-drop path by trial and error.
+
+# 2026-07-21 — Submission PDF and HTML story update
+
+- The submission story now explicitly says the project is packaged as a tarball
+  and reused in a real target project before promotion.
+- The HTML source at `outputs/amadeus-demo-video.html` was updated first, then
+  the final PDF was regenerated from that story so the exported artifact matches
+  the revised submission narrative.
+- The PDF layout was rechecked after regeneration to remove the previous
+  presentation-guide content and fix the heading collisions on the workflow and
+  implementation pages.
+
+# 2026-07-21 — Approval prompt interrupts active typing
+
+- An approval dialog can appear while the user is actively typing a new
+  message. The keystrokes intended for the composer then interact with the
+  approval dialog, which can cancel or dismiss the pending action accidentally.
+- This has happened repeatedly and makes long-running work unreliable because
+  the user may not notice that an unrelated approval prompt took keyboard focus.
+- The CLI should preserve the draft, avoid stealing focus while text is being
+  entered, and require an unambiguous approval-dialog action before cancelling
+  a running or pending command.
