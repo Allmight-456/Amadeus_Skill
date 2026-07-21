@@ -6,6 +6,7 @@ coverage/
 .codex-log/
 playwright-report/
 test-results/
+output/submission/
 *.log
 *.tsbuildinfo
 apps/web/vite.config.js

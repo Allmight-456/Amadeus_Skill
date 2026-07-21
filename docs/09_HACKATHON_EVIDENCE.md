@@ -126,19 +126,19 @@ evaluation.
 
 ## `/feedback` receipt
 
-- **Status:** pending user submission
-- **Receipt/session ID:** `PENDING`
+- **Status:** submitted and uploaded through `/feedback`
+- **Receipt/session ID:** `019f7451-5380-7c12-9ef9-852d801eb9b5`
 - **Current technical thread ID:** `019f6f26-9013-7422-9e21-9ca9578b5fd1`
 - **Do not use:** Codex live-run or evaluation thread IDs
 
-At the handoff, the user should run `/feedback` in the Codex session where the
-majority of core functionality was built, submit the feedback, and paste the
-returned session ID here and into the required hackathon form field. The
-published rules request one majority-work session ID, not feedback after every
-session and not a receipt before every commit. Amadeus requires no API or
-submission credentials in Git.
+The user submitted `/feedback` from the majority-work Codex session. Codex
+confirmed the upload and returned the identifier above, describing it in the
+CLI as the uploaded thread ID. Use that returned identifier in the required
+hackathon feedback Session ID field. The published rules request one
+majority-work session ID, not feedback after every session. Amadeus requires
+no API or submission credentials in Git.
 
 The polished feedback to submit is stored in
 `docs/CODEX_CLI_FEEDBACK.md`. The technical development checkpoint uses
-`Codex-Thread-ID` now; the distinct `/feedback` receipt must be added here and
-to the submission form after the user submits the dialog.
+`Codex-Thread-ID` for technical checkpoints; the uploaded `/feedback` receipt
+above is the identifier intended for the submission form.

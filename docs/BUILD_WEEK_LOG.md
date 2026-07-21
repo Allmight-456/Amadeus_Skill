@@ -213,6 +213,11 @@ integration below were built during this implementation session.
   `docs/13_ASYNC_SEARCH_CONTROLLED_TEST_REPORT.md`.
 - Added a submission-ready project narrative and architecture visual in
   `docs/14_PROJECT_STORY.md` and `docs/assets/amadeus-architecture.png`.
+- Added a static dashboard-themed HTML project summary and a visually verified
+  three-page PDF. Both explain the current private npm-tarball distribution
+  path and omit presentation-only narration guidance.
+- Recorded the submitted `/feedback` receipt for the majority-work Codex
+  session in `docs/09_HACKATHON_EVIDENCE.md`.
 
 ### Deliberate limitations
 

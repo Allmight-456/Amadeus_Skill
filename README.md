@@ -276,6 +276,8 @@ organization-level approval policy must be designed before that sync is built.
 - `skills/` and `scripts/` — local previews, reviews, and registry.
 - `fixtures/` — archived replay/evaluation evidence, not a runtime dependency.
 - `docs/` — architecture, decisions, status, evidence, and CLI feedback.
+- `outputs/amadeus-demo-video.html` — static dashboard-themed project summary.
+- `output/pdf/amadeus-project-summary.pdf` — submission-ready three-page PDF.
 
 See [docs/08_IMPLEMENTATION_DECISIONS.md](docs/08_IMPLEMENTATION_DECISIONS.md)
 for decisions and [docs/10_IMPLEMENTATION_STATUS.md](docs/10_IMPLEMENTATION_STATUS.md)
