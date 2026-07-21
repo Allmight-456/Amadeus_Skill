@@ -3,8 +3,12 @@
 This page is the submission-facing evidence index. It distinguishes verified
 implementation facts, human decisions, model usage, and pending claims.
 
-The current v1.1 status is **machine-verified, not yet user-accepted**. The
-project owner has not manually exercised the core workflow yet.
+The current v1.1 status is **machine-verified with partial manual acceptance**.
+The project owner has exercised installation, initialization, opted-in capture,
+candidate creation, human implementation review, manual candidate correction,
+deterministic pre-use validation, isolated matched testing, verified skill-load
+proof, negative abstention testing, and evaluation finalization. The current
+async-search candidate was honestly rejected by the measured value gate.
 
 ## Where Codex accelerated the workflow
 
@@ -29,6 +33,8 @@ The user decided:
   OpenAI API key;
 - the MVP includes live execution and portable replay;
 - SQLAlchemy `DetachedInstanceError` is the primary external fixture;
+- legacy Node Sass migration and stale asynchronous UI-result invalidation are
+  preserved as additional real candidate packages with honest blocked status;
 - a small team is represented by a local shared workspace without cloud auth;
 - promotion is reliability-first;
 - six real GPT-5.6 trials are authorized once the evaluator is ready; and
@@ -102,14 +108,21 @@ archived v1.0 live GPT-5.6 Sol evaluation
 | Candidate produces material live efficiency gain | Not supported | Latency improved 17.53%, below the predeclared 20% gate; tokens regressed 10.35% |
 | Amadeus blocks a reliable but low-value candidate | Verified | Stored live artifact and failed promotion gate |
 | Replay metric values are measured performance | Not claimed | Bundled values remain illustrative |
-| Current v1.1 candidates can be promoted automatically | Not supported | Promotion was deliberately removed from the command surface |
+| Current v1.1 candidates can promote themselves automatically | Not supported | Promotion requires a passing measured gate plus named human approval and rationale |
 | Claude Code works today | Not supported | Adapter boundary exists; only Codex adapter is installed |
+| An approved v1.1 skill can be loaded by normal Codex with proof | Verified | Node Sass treatment recorded frozen-hash load `skill_load_c27b05b0-3e1b-40a2-90f4-3acd5731a355` |
+| The Node Sass candidate has earned final promotion | Not supported | One matched pair passed, but tokens regressed by more than 20% and no negative trial is stored |
 
 The measured artifact is
 `fixtures/evaluations/sqlalchemy-live-gpt-5.6-sol.json`. The initial bare
 `gpt-5.6` attempt is retained only as failed infrastructure evidence: the
 ChatGPT-authenticated CLI rejected that alias before usage. The corrected run
 uses the locally advertised `gpt-5.6-sol` frontier coding model.
+
+The separate v1.1 Node Sass controlled test is documented in
+`docs/11_NODE_SASS_CONTROLLED_TEST_REPORT.md`. It is real stored trial
+evidence, but it is deliberately not described as a completed promotion
+evaluation.
 
 ## `/feedback` receipt
 

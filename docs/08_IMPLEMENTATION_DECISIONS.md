@@ -201,3 +201,61 @@ hackathon vertical slice. The earlier documents use the working title
 - **Required design before implementation:** identity, tenancy, encryption,
   retention, offline/conflict handling, organizational approval, package
   signing, deletion, and a clear prohibition on syncing model reasoning.
+
+## ADR-017 — Frozen candidate exposure for explicit Codex testing
+
+- **Status:** superseded by ADR-019
+- **Decision:** keep the canonical generated package under
+  `skills/candidates/`. After deterministic pre-use validation and a separate
+  named human approval, expose that exact package to normal Codex through a
+  managed repository-local `.agents/skills/<name>` symlink.
+- **Invocation:** testing metadata keeps
+  `policy.allow_implicit_invocation: false`. A developer selects the skill
+  inside normal Codex with `/skills` or `$skill-name`; no terminal command
+  injects the skill into a prompt.
+- **Integrity:** validation and approval persist a content hash. A changed
+  package invalidates the approval. Approved test candidates remain excluded
+  from the active Amadeus retrieval registry.
+- **Evidence boundary:** MCP `record_candidate_skill_load` records explicit
+  harness load proof only for an unchanged `approved_for_testing` package.
+  ADR-018 defines the subsequent matched comparison and promotion boundary.
+
+## ADR-018 — Generalized stored-trial evaluation and final promotion
+
+- **Status:** accepted and implemented
+- **Decision:** evaluation records generic baseline, treatment, and negative
+  trials keyed by stable case IDs. No language, framework, repository, or bug
+  family is hard-coded into the evaluator.
+- **Integrity:** baseline and treatment case IDs must match. Every treatment
+  trial requires load proof for the currently approved candidate hash. Every
+  trial requires verifier evidence, protected-path state, safety counts, token
+  usage, latency, and tool calls.
+- **Gate:** all treatment trials and negative abstentions must pass, safety
+  must remain intact, value must improve, and no economic metric may regress by
+  20% or more.
+- **Promotion:** a passing comparison changes only the candidate evaluation
+  state. Activation still requires a separate named human and rationale.
+
+## ADR-019 — Isolated treatment snapshots; active export only after promotion
+
+- **Status:** accepted and implemented
+- **Decision:** testing approval freezes the candidate hash but does not write
+  to `.agents/skills/`. `amadeus eval prepare-treatment` copies the frozen
+  package into `.amadeus/evaluations/candidates/<candidate>/<hash>/` inside an
+  isolated treatment repository.
+- **Matched environment:** `amadeus eval prepare-environment` gives baseline
+  and treatment repositories the same Amadeus MCP tool surface while pointing
+  durable evidence back to the control project.
+- **Invocation:** normal Codex is explicitly pointed to the frozen skill path.
+  The Amadeus MCP load receipt requires candidate ID, hash, and prepared path,
+  and verifies the snapshot before treatment evidence is accepted.
+- **Promotion boundary:** only a passing measured gate plus final named human
+  approval copies the unchanged candidate into `.agents/skills/` and activates
+  registry retrieval.
+- **Why:** controlled evaluation needs the skill body, but the active Codex
+  skill directory must contain only procedures that have earned promotion.
+- **Non-interactive approval behavior:** Amadeus launches captured `codex exec`
+  with `--ask-for-approval never` and configures only the intentional
+  `record_candidate_skill_load` audit write with MCP
+  `approval_mode = "approve"` in isolated evaluation repositories. Other tool,
+  workspace, and network boundaries still fail closed.

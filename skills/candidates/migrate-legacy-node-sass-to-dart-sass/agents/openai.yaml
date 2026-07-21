@@ -1,0 +1,6 @@
+interface:
+  display_name: "Migrate Legacy Node Sass To Dart Sass"
+  short_description: "Replace legacy Node Sass with Dart Sass"
+  default_prompt: "Use $migrate-legacy-node-sass-to-dart-sass to replace unsupported Node Sass tooling safely."
+policy:
+  allow_implicit_invocation: false

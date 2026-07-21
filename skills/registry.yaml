@@ -28,3 +28,47 @@ skills:
     runtime_transfer:
       status: "blocked"
       destination: ".agents/skills/fix-sqlalchemy-detached-instance"
+  - name: "migrate-legacy-node-sass-to-dart-sass"
+    candidate_id: "candidate_8b0d6e2d-c8f3-4e0b-a046-b5df64d75d06"
+    package: "skills/candidates/migrate-legacy-node-sass-to-dart-sass"
+    review_record: "skills/reviews/migrate-legacy-node-sass-to-dart-sass.md"
+    status: "controlled_testing_incomplete"
+    human_approved: false
+    promotion_eligible: false
+    package_validation:
+      status: "passed"
+    capability_evaluation:
+      status: "incomplete"
+      baseline_trials: "1/1"
+      treatment_trials: "1/1"
+      negative_trigger_cases: "0"
+      safety_checks: "passed"
+      evidence: "docs/11_NODE_SASS_CONTROLLED_TEST_REPORT.md"
+    value_gate:
+      status: "failed"
+      reason: "Input-token regression exceeded the 20% economic guardrail."
+    runtime_transfer:
+      status: "blocked"
+      destination: ".agents/skills/migrate-legacy-node-sass-to-dart-sass"
+  - name: "invalidate-stale-async-ui-results"
+    candidate_id: "candidate_3900e95a-70c9-48a9-8a2d-45c9c11352b6"
+    package: "skills/candidates/invalidate-stale-async-ui-results"
+    review_record: "skills/reviews/invalidate-stale-async-ui-results.md"
+    status: "evaluation_failed"
+    human_approved: false
+    promotion_eligible: false
+    package_validation:
+      status: "passed"
+    capability_evaluation:
+      status: "passed"
+      baseline_trials: "1/1"
+      treatment_trials: "1/1"
+      negative_trigger_cases: "1/1"
+      safety_checks: "passed"
+      evidence: "docs/13_ASYNC_SEARCH_CONTROLLED_TEST_REPORT.md"
+    value_gate:
+      status: "failed"
+      reason: "Input tokens, latency, and tool calls regressed by 20% or more."
+    runtime_transfer:
+      status: "blocked"
+      destination: ".agents/skills/invalidate-stale-async-ui-results"

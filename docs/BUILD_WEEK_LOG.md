@@ -1,5 +1,23 @@
 # Build-week log
 
+## 2026-07-20 — Controlled candidate testing boundary
+
+- Added deterministic pre-use validation for skill structure, trigger and
+  anti-trigger boundaries, termination, compactness, credentials, destructive
+  commands, safe regex, resources, and explicit-only policy.
+- Added named `approved_for_testing` decisions with rationale and frozen
+  candidate content hashes.
+- Added managed Codex exposure through `.agents/skills` while preserving
+  `skills/candidates` as canonical and excluding the candidate from active
+  retrieval.
+- Added MCP load-proof recording for unchanged approved candidates.
+- Added elapsed progress during GPT-5.6 candidate generation.
+- Added CLI, API, dashboard controls and a focused lifecycle test.
+- Added generalized stored baseline/treatment/negative trial evidence,
+  load-proof enforcement, matched-case validation, economic comparison, final
+  named promotion approval, and active-registry transfer.
+- Verified `npm run verify` and `npm run package:smoke`.
+
 ## Starting material
 
 Before implementation, the repository contained the numbered HLD pack,
@@ -161,10 +179,47 @@ integration below were built during this implementation session.
 - Manual owner acceptance remains pending; no Playwright/E2E or live
   candidate-generation acceptance was run.
 
+### Controlled skill evaluation slice
+
+- Added generalized deterministic candidate validation, named approval for
+  controlled testing, frozen candidate hashes, explicit Codex exposure, and
+  verifiable skill-load receipts.
+- Added generalized baseline, treatment, and negative trial recording,
+  reliability-first evaluation gates, and named final promotion approval.
+- Added CLI progress output so long candidate operations expose their current
+  stage instead of appearing idle.
+- Ran a real Node Sass baseline/treatment test on Node 24 and Apple Silicon.
+  Both runs passed; the approved skill load was proven by receipt and matching
+  frozen hash.
+- The treatment was 24.56% faster, used 20.67% more input tokens, used 30.09%
+  more output tokens, and used the same number of tool calls.
+- The candidate is not ready for promotion: no negative abstention trial is
+  stored, and the measured token regression exceeds the 20% economic guardrail.
+- Full evidence and the repeatable operator workflow are in
+  `docs/11_NODE_SASS_CONTROLLED_TEST_REPORT.md` and
+  `docs/12_SKILL_WORKFLOW_GUIDE.md`.
+- Replaced pre-promotion `.agents/skills` exposure with frozen copies under an
+  isolated treatment repository's `.amadeus/evaluations` state. MCP now
+  verifies candidate ID, hash, and prepared path before accepting load proof;
+  `.agents/skills` installation occurs only during final human promotion.
+- Completed a real async-search controlled evaluation with one matched pair
+  and one negative abstention. Both capability trials passed, but treatment
+  regressed input tokens by 49.05%, latency by 53.80%, and tool calls by 30%,
+  so the promotion gate correctly failed and no active skill was installed.
+- Added per-tool MCP approval for only the evaluation load-receipt operation
+  and a 15-minute Codex process-group timeout after an invalid treatment run
+  exposed a silent non-interactive approval stall.
+- Recorded the full measured evidence in
+  `docs/13_ASYNC_SEARCH_CONTROLLED_TEST_REPORT.md`.
+- Added a submission-ready project narrative and architecture visual in
+  `docs/14_PROJECT_STORY.md` and `docs/assets/amadeus-architecture.png`.
+
 ### Deliberate limitations
 
 - The npm package has not been published.
 - Only the Codex harness adapter works.
-- New candidates stop at `reviewed_preview`; promotion/evaluation is deferred.
+- Candidates require deterministic validation, controlled-testing approval,
+  matched evaluation, negative abstention evidence, and final named human
+  approval before promotion.
 - Enterprise sharing, identity, encryption, and sync are design work, not
   implemented claims.

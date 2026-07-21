@@ -2,6 +2,9 @@
 
 > Amadeus turns verified Codex runs into agent skills that earn their place.
 
+Read the [project story](docs/14_PROJECT_STORY.md) or view the
+[architecture diagram](docs/assets/amadeus-architecture.png).
+
 Amadeus is a local-first companion for coding harnesses. It captures only a
 run that a human explicitly opts into, helps the human turn a successful run or
 project file into a compact skill or deterministic script, and saves the result
@@ -43,6 +46,12 @@ Amadeus uses Node's built-in `node:sqlite` driver. Python, `uv`, SQLAlchemy, and
 pytest are not core dependencies. The SQLAlchemy files under `fixtures/` are
 archived evidence for an earlier Python-specific evaluation task; they are only
 needed if someone deliberately reruns that fixture.
+
+The source repository also preserves three real governed candidate packages
+under `skills/candidates/`: SQLAlchemy detached-instance diagnosis, legacy Node
+Sass migration, and stale asynchronous UI-result invalidation. Their registry
+and review records expose their honest evaluation status; they are examples and
+reviewable candidates, not automatically activated npm-package defaults.
 
 ## Install and initialize
 
@@ -155,9 +164,9 @@ Inspect:
   and
 - the exact reviewer and rationale in `skills/reviews/`.
 
-There is intentionally no command that copies a preview into `.agents/skills/`.
-That remains blocked until a future, user-approved matched evaluation and
-promotion flow is restored.
+Testing approval never copies a preview into `.agents/skills/`. Only a passing
+matched evaluation followed by final named human promotion installs the frozen
+package there.
 
 ## Skill or script?
 
@@ -270,4 +279,8 @@ organization-level approval policy must be designed before that sync is built.
 
 See [docs/08_IMPLEMENTATION_DECISIONS.md](docs/08_IMPLEMENTATION_DECISIONS.md)
 for decisions and [docs/10_IMPLEMENTATION_STATUS.md](docs/10_IMPLEMENTATION_STATUS.md)
-for the precise implemented/partial/pending matrix.
+for the precise implemented/partial/pending matrix. The current controlled
+Node Sass test is documented in
+[docs/11_NODE_SASS_CONTROLLED_TEST_REPORT.md](docs/11_NODE_SASS_CONTROLLED_TEST_REPORT.md),
+and the reusable operator flow is in
+[docs/12_SKILL_WORKFLOW_GUIDE.md](docs/12_SKILL_WORKFLOW_GUIDE.md).
