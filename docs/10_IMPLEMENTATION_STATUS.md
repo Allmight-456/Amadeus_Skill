@@ -230,6 +230,48 @@ promotion or cross-team learning yet.
 
 ## Verification and user acceptance
 
+### 2026-07-20 requirements checkpoint
+
+The first Phase 1 requirements pass is recorded in
+`docs/11_REQUIREMENTS_CHECKLIST.md`.
+
+Verified in this checkout:
+
+- Node `v24.18.0`, npm `12.0.1`, Git, dependency install, build, and focused
+  verification are working.
+- `amadeus init` creates `.amadeus/amadeus.db`, `amadeus.config.json`, and the
+  project `.codex/config.toml` MCP entry.
+- Windows Codex detection was fixed for npm-installed Codex shims; `doctor`
+  now sees `codex-cli 0.142.4` and the advertised `gpt-5.6-sol` model.
+- A real live attempt started Codex thread
+  `019f80c0-99df-7f20-a660-7d7965b959a3` but `gpt-5.6-sol` rejected the
+  installed `codex-cli 0.142.4` as too old. Global `@openai/codex` was upgraded
+  to `0.144.6`.
+- After renewed operator-shell login, live session
+  `session_c55d5315-da69-491b-86c1-fbcf7fb0a32c` completed with Codex thread
+  `019f80c5-738d-7252-8bf4-cec10464adc9`, captured a documentation change, and
+  recorded `npm run verify` success.
+- Candidate creation ordering was tightened so failed Codex generation cannot
+  write new human review or candidate state before a valid artifact exists.
+- `npm run package:smoke` passes on Windows after fixing npm/bin-shim execution
+  in the smoke script.
+- README now includes a first local acceptance sequence and troubleshooting for
+  Codex authentication, Windows shim detection, consent failures, failed-closed
+  live runs, and preview exclusion.
+- `.codex/` is ignored in this development repository because the generated MCP
+  config contains local absolute paths.
+- The local dashboard/API health endpoint responded at
+  `http://127.0.0.1:8787/api/health`.
+- Capture without `--consent` fails closed.
+- Capture with consent creates a session, runs retrieval, and fails closed while
+  Codex is unauthenticated.
+
+Blocked on user action:
+
+- Candidate generation still must be accepted from the authenticated
+  operator-shell context. This non-interactive development environment cannot
+  access the ChatGPT login and receives `Not logged in` from Codex.
+
 Default machine verification:
 
 ```bash

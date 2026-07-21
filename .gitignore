@@ -3,6 +3,7 @@ dist/
 coverage/
 .vite/
 .amadeus/
+.codex/
 .codex-log/
 playwright-report/
 test-results/

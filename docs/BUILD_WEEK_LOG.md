@@ -168,3 +168,49 @@ integration below were built during this implementation session.
 - New candidates stop at `reviewed_preview`; promotion/evaluation is deferred.
 - Enterprise sharing, identity, encryption, and sync are design work, not
   implemented claims.
+
+## 2026-07-21 - Requirements and local acceptance hardening
+
+### Human decisions
+
+- Sequence the work as requirements first, usable local workflow second, and
+  feature expansion third.
+- Keep live acceptance manual and use the operator's ChatGPT-authenticated
+  Codex shell for model-backed capture and candidate generation.
+- Commit the Phase 1 hardening work to the current GitHub branch after
+  verification.
+
+### Codex-accelerated implementation
+
+- Audited the current requirements against the implementation and added
+  `docs/11_REQUIREMENTS_CHECKLIST.md`.
+- Fixed Windows native Codex discovery by resolving npm-installed `codex.ps1`
+  and invoking it through PowerShell while preserving API-key stripping.
+- Fixed Windows package smoke execution by running npm through the platform
+  command runner and invoking the installed Amadeus CLI through Node.
+- Added first-run acceptance and troubleshooting guidance to `README.md`.
+- Ignored generated `.codex/` project MCP config in this development checkout
+  because it contains local absolute paths.
+- Completed one live Codex capture after upgrading Codex to `0.144.6`; the run
+  produced a narrow documentation patch and stored verifier evidence.
+- Tightened candidate creation ordering so failed Codex generation cannot write
+  new candidate or human review state before a valid artifact exists.
+
+### Verification evidence
+
+- `npm install --no-audit --no-fund`: installed the workspace dependencies.
+- `npm run package:smoke`: passed after the Windows shim fix with a fresh
+  tarball install and `amadeus init`.
+- `npm run verify`: passed after the final code and documentation changes; all
+  builds completed and the four focused core tests passed.
+- Live capture session `session_c55d5315-da69-491b-86c1-fbcf7fb0a32c`
+  completed with thread `019f80c5-738d-7252-8bf4-cec10464adc9` and recorded
+  `npm run verify` success.
+
+### Deliberate limitations
+
+- Candidate preview generation still needs to be run from the operator shell
+  with active ChatGPT login because this non-interactive command environment
+  cannot access that login context.
+- New candidates remain preview-only; promotion and matched evaluation remain
+  future work.

@@ -35,8 +35,14 @@ export type CodexRunResult = {
   stderr: string;
 };
 
+type CommandInvocation = {
+  command: string;
+  args: string[];
+};
+
 export function doctorCodex(): CodexDoctor {
-  const versionResult = spawnSync("codex", ["--version"], {
+  const codex = codexCommand(["--version"]);
+  const versionResult = spawnSync(codex.command, codex.args, {
     encoding: "utf8",
     env: codexChildEnvironment(),
   });
@@ -57,7 +63,8 @@ export function doctorCodex(): CodexDoctor {
     };
   }
 
-  const authResult = spawnSync("codex", ["login", "status"], {
+  const auth = codexCommand(["login", "status"]);
+  const authResult = spawnSync(auth.command, auth.args, {
     encoding: "utf8",
     env: codexChildEnvironment(),
   });
@@ -157,9 +164,10 @@ export async function runCodexJson(input: {
     args.push("--output-schema", input.outputSchemaPath);
   }
   args.push(input.prompt);
+  const codex = codexCommand(args);
 
   return await new Promise<CodexRunResult>((resolve, reject) => {
-    const child = spawn("codex", args, {
+    const child = spawn(codex.command, codex.args, {
       cwd: input.cwd,
       env: codexChildEnvironment(),
       stdio: ["pipe", "pipe", "pipe"],
@@ -230,6 +238,37 @@ export async function runCodexJson(input: {
     if (input.stdinContext) child.stdin.write(input.stdinContext);
     child.stdin.end();
   });
+}
+
+function codexCommand(args: string[]): CommandInvocation {
+  const resolved = resolveCodexExecutable();
+  if (process.platform === "win32" && resolved?.toLowerCase().endsWith(".ps1")) {
+    return {
+      command: "powershell.exe",
+      args: ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", resolved, ...args],
+    };
+  }
+  return {
+    command: resolved ?? "codex",
+    args,
+  };
+}
+
+function resolveCodexExecutable(): string | null {
+  const pathEntries = (process.env.PATH ?? "")
+    .split(path.delimiter)
+    .filter(Boolean);
+  const names =
+    process.platform === "win32"
+      ? ["codex.ps1", "codex.cmd", "codex.exe"]
+      : ["codex"];
+  for (const entry of pathEntries) {
+    for (const name of names) {
+      const candidate = path.join(entry, name);
+      if (existsSync(candidate)) return candidate;
+    }
+  }
+  return null;
 }
 
 function normalizeCodexEvent(

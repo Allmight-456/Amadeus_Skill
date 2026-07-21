@@ -141,18 +141,15 @@ export async function createReviewedCandidate(input: {
     };
   }
 
-  const sessionId = attachHumanResolution(
-    input.source,
-    material,
-    input.reviewer,
-    input.rationale,
-  );
   const recommendationSource =
     input.artifactKind === input.recommendation.kind
       ? "heuristic"
       : "human_override";
   const generated = await generateCandidateSpec({
-    sessionId,
+    sessionId:
+      input.source.type === "session"
+        ? input.source.sessionId
+        : "candidate_source_preview",
     evidence: {
       source: material.identity,
       content: redactText(material.text).slice(0, 100_000),
@@ -171,6 +168,12 @@ export async function createReviewedCandidate(input: {
       ? `${input.recommendation.rationale} Human override: ${input.rationale}`
       : input.recommendation.rationale;
   const spec = lintAndNormalize(generated, sourceHash);
+  const sessionId = attachHumanResolution(
+    input.source,
+    material,
+    input.reviewer,
+    input.rationale,
+  );
   const reviewerId = ensureMember(input.reviewer);
   const candidateId = createCandidate(
     sessionId,

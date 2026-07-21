@@ -134,8 +134,11 @@ npm run verify          # build plus four focused core tests
 npm run package:smoke   # release-only fresh tarball install check
 ```
 
-There is no current Playwright/E2E command or default live evaluator. Manual
-acceptance is `init` → `doctor` → `run` → `skill create` → dashboard inspection.
+There is no current Playwright/E2E command or default live evaluator. A passing
+`npm run verify` is machine verification, not user acceptance. For local user
+acceptance, run `init` → `doctor` → `run` → `skill create` → dashboard
+inspection in order, and continue past `doctor` only when it reports
+`liveReady: true` and `apiKeyUsed: false`.
 
 Python and `uv` are not needed for this workflow. They are relevant only if a
 person intentionally reruns the archived SQLAlchemy fixture.
