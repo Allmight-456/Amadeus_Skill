@@ -2,6 +2,9 @@
 
 > Amadeus turns verified Codex runs into agent skills that earn their place.
 
+Read the [project story](docs/14_PROJECT_STORY.md) or view the
+[architecture diagram](docs/assets/amadeus-architecture.png).
+
 Amadeus is a local-first companion for coding harnesses. It captures only a
 run that a human explicitly opts into, helps the human turn a successful run or
 project file into a compact skill or deterministic script, and saves the result

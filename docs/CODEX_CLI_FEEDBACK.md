@@ -275,3 +275,15 @@ the center of development unless the owner explicitly asks for them.
 - Submission readiness is clearer when the repository shows both outcomes:
   reusable candidate packages are preserved, while failed value gates remain
   visible and prevent `.agents/skills/` activation.
+
+# 2026-07-21 — Submission story and architecture
+
+- The project story should lead with the product tension—useful procedural
+  memory versus unearned permanent instructions—before explaining commands or
+  implementation details.
+- Architecture visuals need the governance boundary to be obvious: candidates
+  and evaluation state are local control-plane data, while exported Agent
+  Skills appear only after measured gates and named human approval.
+- Generated infographic text needs visual inspection and iteration. A first
+  render misspelled `MCP stdio`; the corrected final asset was verified before
+  it was added to the repository.

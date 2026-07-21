@@ -211,6 +211,8 @@ integration below were built during this implementation session.
   exposed a silent non-interactive approval stall.
 - Recorded the full measured evidence in
   `docs/13_ASYNC_SEARCH_CONTROLLED_TEST_REPORT.md`.
+- Added a submission-ready project narrative and architecture visual in
+  `docs/14_PROJECT_STORY.md` and `docs/assets/amadeus-architecture.png`.
 
 ### Deliberate limitations
 
