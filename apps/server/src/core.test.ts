@@ -1,4 +1,10 @@
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -16,6 +22,7 @@ import {
 } from "./db.js";
 import {
   approveCandidateForTesting,
+  prepareCandidateTreatment,
   validateCandidateForTesting,
 } from "./candidate-validation.js";
 import {
@@ -23,6 +30,7 @@ import {
   recordCandidateTrial,
 } from "./evaluation.js";
 import { demoCandidate } from "./demo-data.js";
+import { prepareEvaluationEnvironment } from "./project-init.js";
 import {
   codexChildEnvironment,
   redactText,
@@ -103,7 +111,7 @@ describe("Amadeus lightweight core", () => {
     expect(listActiveSkillVersions()).toHaveLength(0);
   });
 
-  it("validates, freezes, and exposes an explicitly invoked test skill", () => {
+  it("keeps test candidates isolated until final promotion", () => {
     const session = createSession({
       task: "Review a reusable source",
       repoPath: testProject,
@@ -155,7 +163,41 @@ describe("Amadeus lightweight core", () => {
       existsSync(
         path.join(testProject, ".agents", "skills", spec.skill.name, "SKILL.md"),
       ),
-    ).toBe(true);
+    ).toBe(false);
+    const treatmentRepo = path.join(testProject, "isolated-treatment");
+    const baselineRepo = path.join(testProject, "isolated-baseline");
+    mkdirSync(baselineRepo, { recursive: true });
+    mkdirSync(treatmentRepo, { recursive: true });
+    const baselineEnvironment = prepareEvaluationEnvironment({
+      evaluationRepo: baselineRepo,
+      controlProject: testProject,
+    });
+    const treatmentEnvironment = prepareEvaluationEnvironment({
+      evaluationRepo: treatmentRepo,
+      controlProject: testProject,
+    });
+    expect(existsSync(baselineEnvironment.path)).toBe(true);
+    expect(existsSync(treatmentEnvironment.path)).toBe(true);
+    expect(readFileSync(baselineEnvironment.path, "utf8")).toContain(
+      "[mcp_servers.amadeus.tools.record_candidate_skill_load]",
+    );
+    expect(readFileSync(treatmentEnvironment.path, "utf8")).toContain(
+      'approval_mode = "approve"',
+    );
+    const prepared = prepareCandidateTreatment({
+      candidateId,
+      treatmentRepo,
+    });
+    expect(prepared.candidateHash).toBe(approval.candidateHash);
+    expect(prepared.skillPath).toContain(
+      path.join(".amadeus", "evaluations", "candidates"),
+    );
+    expect(existsSync(path.join(prepared.skillPath, "SKILL.md"))).toBe(true);
+    expect(
+      existsSync(
+        path.join(testProject, ".agents", "skills", spec.skill.name, "SKILL.md"),
+      ),
+    ).toBe(false);
     expect(getCandidate(candidateId)?.status).toBe("approved_for_testing");
     expect(listActiveSkillVersions()).toHaveLength(0);
 
@@ -220,5 +262,10 @@ describe("Amadeus lightweight core", () => {
     );
     expect(versionId).toMatch(/^skill_version_/);
     expect(listActiveSkillVersions()).toHaveLength(1);
+    expect(
+      existsSync(
+        path.join(testProject, ".agents", "skills", spec.skill.name, "SKILL.md"),
+      ),
+    ).toBe(true);
   });
 });

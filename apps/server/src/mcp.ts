@@ -17,7 +17,10 @@ import {
   recordAudit,
   recordCandidateSkillLoad,
 } from "./db.js";
-import { hashCandidatePackage } from "./candidate-validation.js";
+import {
+  hashCandidatePackage,
+  verifyPreparedCandidateTreatment,
+} from "./candidate-validation.js";
 import { configureProjectRoot } from "./config.js";
 import { searchProcedures } from "./retrieval.js";
 import { recordCandidateTrial } from "./evaluation.js";
@@ -81,9 +84,11 @@ const tools = [
       "Record proof that normal Codex explicitly loaded an approved-for-testing candidate skill. Call only after the user explicitly selected the skill.",
     inputSchema: {
       type: "object",
-      required: ["candidateId", "task"],
+      required: ["candidateId", "candidateHash", "skillPath", "task"],
       properties: {
         candidateId: { type: "string" },
+        candidateHash: { type: "string" },
+        skillPath: { type: "string" },
         task: { type: "string" },
         codexThreadId: { type: "string" },
         harness: { type: "string", default: "codex" },
@@ -270,11 +275,20 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       }
       const expectedHash = hashCandidatePackage(candidate);
       const approval = getLatestCandidateTestApproval(candidateId);
-      if (!approval || approval.candidateHash !== expectedHash) {
+      if (
+        !approval ||
+        approval.candidateHash !== expectedHash ||
+        String(args.candidateHash) !== expectedHash
+      ) {
         throw new Error(
           "Candidate changed after testing approval; validate and approve it again",
         );
       }
+      verifyPreparedCandidateTreatment({
+        candidateId,
+        candidateHash: expectedHash,
+        skillPath: String(args.skillPath),
+      });
       const loadId = recordCandidateSkillLoad({
         candidateId,
         candidateHash: expectedHash,
@@ -294,6 +308,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           candidateHash: expectedHash,
           codexThreadId: args.codexThreadId,
           task: args.task,
+          skillPath: args.skillPath,
         },
       });
       return result({

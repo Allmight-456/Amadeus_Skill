@@ -114,13 +114,17 @@ amadeus skill approve-testing \
   --confirm
 ```
 
-Amadeus freezes the candidate hash and exposes it at:
+Amadeus freezes the candidate hash but does not install an active skill.
+Prepare the treatment snapshot in the isolated treatment repository:
 
-```text
-.agents/skills/<skill-name>/
+```bash
+amadeus eval prepare-treatment \
+  --candidate CANDIDATE_ID \
+  --repo /path/to/isolated-treatment-repository
 ```
 
-This is controlled testing approval, not final promotion.
+The returned skill path is under `.amadeus/evaluations/candidates/`. This is
+controlled testing state, not final promotion.
 
 ## 8. Prepare matched test environments
 
@@ -130,6 +134,13 @@ Create two clean copies from the same Git commit:
 - treatment: normal Codex with the approved skill.
 
 Both copies must use the same task, runtime, permissions, model, and verifier. The only intended difference is skill availability and invocation.
+
+Configure both copies with the same Amadeus MCP connection:
+
+```bash
+amadeus eval prepare-environment --repo /path/to/baseline
+amadeus eval prepare-environment --repo /path/to/treatment
+```
 
 ## 9. Run the baseline
 
@@ -167,10 +178,10 @@ amadeus --project /path/to/control-project eval record \
 
 Start a new normal Codex session in the treatment copy. Confirm the skill appears in the Codex skills list.
 
-Explicitly invoke it in the task:
+Explicitly invoke the returned frozen path in the task:
 
 ```text
-$skill-name
+$skill-name at /returned/frozen/skill/path
 
 Fix the same bug using the approved skill. Preserve behavior and run the same verifier.
 ```
@@ -246,7 +257,9 @@ amadeus skill promote \
   --confirm
 ```
 
-Promotion always requires a named human and rationale. A model-generated skill never activates itself.
+Promotion always requires a named human and rationale. Only successful final
+promotion copies the package into `.agents/skills/`; a model-generated skill
+never activates itself.
 
 ## 14. Use or retire the active skill
 

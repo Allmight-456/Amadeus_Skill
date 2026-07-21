@@ -58,6 +58,7 @@ codex exec \
   --json \
   --ephemeral \
   --sandbox workspace-write \
+  --ask-for-approval never \
   -C /absolute/path/to/repository \
   "Describe the repository task and verifier"
 ```
@@ -65,6 +66,9 @@ codex exec \
 The child environment excludes `OPENAI_API_KEY` and `CODEX_API_KEY`. Amadeus
 stores redacted observable events and omits reasoning. Capture ends with that
 run; it is not a global terminal recorder. Save the returned `sessionId`.
+Because the child is non-interactive, it never opens an approval prompt; the
+workspace sandbox still enforces file and network boundaries, and denied work
+fails closed.
 
 ## Human-invoked candidate creation
 
@@ -142,17 +146,34 @@ npx amadeus skill approve-testing \
   --confirm
 ```
 
-Approval exposes the unchanged package through `.agents/skills/<name>` while
-keeping implicit invocation disabled. Invocation happens inside normal Codex,
-not through an Amadeus terminal command:
+Approval freezes the unchanged package but does not install it into
+`.agents/skills/`. First configure the same control-plane MCP in both isolated
+repositories:
+
+```bash
+npx amadeus eval prepare-environment --repo /path/to/baseline
+npx amadeus eval prepare-environment --repo /path/to/treatment
+```
+
+Then prepare a snapshot inside only the treatment repository:
+
+```bash
+npx amadeus eval prepare-treatment \
+  --candidate CANDIDATE_ID \
+  --repo /path/to/isolated-treatment-repository
+```
+
+The command returns a frozen path under `.amadeus/evaluations/candidates/`.
+Invocation happens inside normal Codex by explicitly naming that path:
 
 ```text
-Use $skill-name for this task.
+Use $skill-name at /returned/frozen/skill/path for this task.
 ```
 
 The candidate remains absent from active Amadeus retrieval. MCP
-`record_candidate_skill_load` records candidate ID, frozen content hash, task,
-harness, and optional Codex thread ID as treatment evidence.
+`record_candidate_skill_load` records candidate ID, frozen content hash,
+prepared path, task, harness, and optional Codex thread ID as treatment
+evidence. The prepared snapshot is verified before the receipt is accepted.
 
 Baseline, treatment, and negative trials use the same generic evidence
 contract. They may be recorded by the connected harness through
@@ -171,6 +192,9 @@ npx amadeus skill promote \
   --reason "Why the stored matched evidence justifies activation." \
   --confirm
 ```
+
+Only this final promotion step installs the unchanged package into
+`.agents/skills/<name>`.
 
 ## Verification boundary
 

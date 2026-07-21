@@ -3,8 +3,12 @@
 This page is the submission-facing evidence index. It distinguishes verified
 implementation facts, human decisions, model usage, and pending claims.
 
-The current v1.1 status is **machine-verified, not yet user-accepted**. The
-project owner has not manually exercised the core workflow yet.
+The current v1.1 status is **machine-verified with partial manual acceptance**.
+The project owner has exercised installation, initialization, opted-in capture,
+candidate creation, human implementation review, manual candidate correction,
+deterministic pre-use validation, isolated matched testing, verified skill-load
+proof, negative abstention testing, and evaluation finalization. The current
+async-search candidate was honestly rejected by the measured value gate.
 
 ## Where Codex accelerated the workflow
 
@@ -29,6 +33,8 @@ The user decided:
   OpenAI API key;
 - the MVP includes live execution and portable replay;
 - SQLAlchemy `DetachedInstanceError` is the primary external fixture;
+- legacy Node Sass migration and stale asynchronous UI-result invalidation are
+  preserved as additional real candidate packages with honest blocked status;
 - a small team is represented by a local shared workspace without cloud auth;
 - promotion is reliability-first;
 - six real GPT-5.6 trials are authorized once the evaluator is ready; and

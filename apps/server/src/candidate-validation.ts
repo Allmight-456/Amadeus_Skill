@@ -1,10 +1,8 @@
 import {
+  cpSync,
   existsSync,
-  lstatSync,
   mkdirSync,
   readFileSync,
-  readlinkSync,
-  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
@@ -16,6 +14,7 @@ import {
   createCandidateValidation,
   ensureMember,
   getCandidate,
+  getLatestCandidateTestApproval,
   getLatestCandidateValidation,
   recordAudit,
   updateCandidateStatus,
@@ -239,8 +238,6 @@ export function approveCandidateForTesting(input: {
   candidateId: string;
   candidateHash: string;
   status: "approved_for_testing";
-  exposurePath: string;
-  invocation: string;
 } {
   if (!input.reviewer.trim() || !input.rationale.trim()) {
     throw new Error("Named reviewer and approval rationale are required.");
@@ -257,13 +254,12 @@ export function approveCandidateForTesting(input: {
     );
   }
   const reviewerId = ensureMember(input.reviewer);
-  const exposurePath = exposeCandidateToCodex(candidate);
   createCandidateTestApproval({
     candidateId: input.candidateId,
     reviewerId,
     rationale: input.rationale,
     candidateHash: currentHash,
-    exposurePath,
+    exposurePath: "",
   });
   updateCandidateStatus(input.candidateId, "approved_for_testing", reviewerId);
   recordAudit({
@@ -274,7 +270,7 @@ export function approveCandidateForTesting(input: {
     rationale: input.rationale,
     data: {
       candidateHash: currentHash,
-      exposurePath,
+      exposurePath: null,
       implicitInvocation: false,
     },
   });
@@ -284,7 +280,7 @@ export function approveCandidateForTesting(input: {
       reviewer: input.reviewer,
       rationale: input.rationale,
       approved_at: new Date().toISOString(),
-      exposure_path: exposurePath,
+      exposure_path: null,
       implicit_invocation: false,
     },
   });
@@ -292,9 +288,109 @@ export function approveCandidateForTesting(input: {
     candidateId: input.candidateId,
     candidateHash: currentHash,
     status: "approved_for_testing",
-    exposurePath,
-    invocation: `$${String(candidate.name)}`,
   };
+}
+
+export function prepareCandidateTreatment(input: {
+  candidateId: string;
+  treatmentRepo: string;
+}): {
+  candidateId: string;
+  candidateHash: string;
+  skillPath: string;
+  invocation: string;
+} {
+  const candidate = requireCandidate(input.candidateId);
+  const approval = getLatestCandidateTestApproval(input.candidateId);
+  if (!approval) {
+    throw new Error("Testing approval is required before preparing treatment.");
+  }
+  const candidateHash = hashCandidatePackage(candidate);
+  if (candidateHash !== approval.candidateHash) {
+    throw new Error(
+      "Candidate changed after testing approval; validate and approve it again.",
+    );
+  }
+  const treatmentRepo = path.resolve(input.treatmentRepo);
+  if (!existsSync(treatmentRepo)) {
+    throw new Error(`Treatment repository does not exist: ${treatmentRepo}`);
+  }
+  const source = path.resolve(
+    getProjectRoot(),
+    String(candidate.packagePath ?? ""),
+  );
+  const snapshotRoot = path.join(
+    treatmentRepo,
+    ".amadeus",
+    "evaluations",
+    "candidates",
+    input.candidateId,
+    candidateHash,
+  );
+  const skillPath = path.join(snapshotRoot, String(candidate.name));
+  const manifestPath = path.join(snapshotRoot, "manifest.json");
+  if (!existsSync(skillPath)) {
+    mkdirSync(snapshotRoot, { recursive: true });
+    cpSync(source, skillPath, { recursive: true, errorOnExist: true });
+    writeFileSync(
+      manifestPath,
+      `${JSON.stringify({
+        candidateId: input.candidateId,
+        candidateHash,
+        skillName: String(candidate.name),
+        sourcePackage: String(candidate.packagePath),
+        preparedAt: new Date().toISOString(),
+      }, null, 2)}\n`,
+    );
+  }
+  verifyPreparedCandidateTreatment({
+    candidateId: input.candidateId,
+    candidateHash,
+    skillPath,
+  });
+  recordAudit({
+    action: "candidate.treatment_prepared",
+    targetType: "candidate",
+    targetId: input.candidateId,
+    rationale: "Frozen candidate copied into isolated treatment state.",
+    data: { candidateHash, skillPath, treatmentRepo },
+  });
+  return {
+    candidateId: input.candidateId,
+    candidateHash,
+    skillPath,
+    invocation: `$${String(candidate.name)} at ${skillPath}`,
+  };
+}
+
+export function verifyPreparedCandidateTreatment(input: {
+  candidateId: string;
+  candidateHash: string;
+  skillPath: string;
+}): void {
+  const candidate = requireCandidate(input.candidateId);
+  const skillPath = path.resolve(input.skillPath);
+  const manifestPath = path.join(path.dirname(skillPath), "manifest.json");
+  if (!existsSync(manifestPath) || !existsSync(path.join(skillPath, "SKILL.md"))) {
+    throw new Error("Prepared treatment skill or manifest is missing.");
+  }
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
+    candidateId?: string;
+    candidateHash?: string;
+  };
+  if (
+    manifest.candidateId !== input.candidateId ||
+    manifest.candidateHash !== input.candidateHash
+  ) {
+    throw new Error("Prepared treatment manifest does not match the candidate.");
+  }
+  const snapshotHash = hashCandidateDirectory(
+    skillPath,
+    candidate.spec as CandidateSkillSpec,
+  );
+  if (snapshotHash !== input.candidateHash) {
+    throw new Error("Prepared treatment skill changed after it was frozen.");
+  }
 }
 
 export function hashCandidatePackage(
@@ -302,11 +398,17 @@ export function hashCandidatePackage(
 ): string {
   const packagePath = String(candidate.packagePath ?? "");
   const root = path.resolve(getProjectRoot(), packagePath);
+  return hashCandidateDirectory(root, candidate.spec as CandidateSkillSpec);
+}
+
+function hashCandidateDirectory(
+  root: string,
+  spec: CandidateSkillSpec,
+): string {
   const files = [
     path.join(root, "SKILL.md"),
     path.join(root, "agents", "openai.yaml"),
   ];
-  const spec = candidate.spec as CandidateSkillSpec;
   for (const resource of spec.resources.references) {
     files.push(path.join(root, "references", path.basename(resource.path)));
   }
@@ -323,37 +425,6 @@ export function hashCandidatePackage(
       )
       .join("\n"),
   );
-}
-
-function exposeCandidateToCodex(candidate: Record<string, unknown>): string {
-  const source = path.resolve(
-    getProjectRoot(),
-    String(candidate.packagePath ?? ""),
-  );
-  const skillsRoot = path.join(getProjectRoot(), ".agents", "skills");
-  const destination = path.join(skillsRoot, String(candidate.name));
-  mkdirSync(skillsRoot, { recursive: true });
-  if (existsSync(destination) || lstatSafe(destination)) {
-    if (
-      lstatSafe(destination)?.isSymbolicLink() &&
-      path.resolve(path.dirname(destination), readlinkSync(destination)) === source
-    ) {
-      return path.relative(getProjectRoot(), destination);
-    }
-    throw new Error(
-      `Codex skill exposure already exists and is not managed by this candidate: ${destination}`,
-    );
-  }
-  symlinkSync(source, destination, "dir");
-  return path.relative(getProjectRoot(), destination);
-}
-
-function lstatSafe(value: string): ReturnType<typeof lstatSync> | undefined {
-  try {
-    return lstatSync(value);
-  } catch {
-    return undefined;
-  }
 }
 
 function requireCandidate(candidateId: string): Record<string, unknown> {

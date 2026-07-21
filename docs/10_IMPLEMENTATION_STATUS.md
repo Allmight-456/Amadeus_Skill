@@ -5,7 +5,7 @@
 - Product version: `1.1.0`
 - Initial v1.0 checkpoint: `0636ec5a65f0f7a8a401c609bb6e39343dcbfc8a`
 - Majority-work Codex thread: `019f6f26-9013-7422-9e21-9ca9578b5fd1`
-- Readiness: **machine-verified, awaiting manual user acceptance**
+- Readiness: **machine-verified with manual capture-to-evaluation acceptance**
 - Distribution: **single npm tarball validated; registry publication pending**
 - Live harness: **Codex only; adapter boundary ready for future harnesses**
 - Core database: **Node `node:sqlite` with SQLite FTS5; no Python dependency**
@@ -26,9 +26,10 @@ scope is intentionally deferred.
 | Skill/script distinction | Implemented | Stable mechanical sources recommend `script`; contextual judgment recommends `skill`; mixed sources recommend `skill_with_script`; the human can override. | Heuristic quality needs user feedback; it is intentionally simple and inspectable. |
 | Candidate authoring rules | Implemented | Strict schema, examples/resources, safe regex validation, duplicate/no-op removal, 500-line rejection, 120-line warning, and anti-trigger warning. | No interactive editor or automated ablation evaluation. |
 | Preview governance | Implemented | Writes candidates locally, records source approval, and blocks active retrieval. Deterministic pre-use validation and a separate named testing approval now freeze a content hash. | Testing approval is not promotion approval. |
-| Controlled Codex testing | Implemented for explicit invocation | An approved, unchanged candidate is exposed through `.agents/skills/<name>` with implicit invocation disabled. Normal Codex can select it using `/skills` or `$skill-name`; MCP records candidate/hash/thread load proof. | A human still chooses and invokes the skill during controlled treatment. |
+| Candidate revision after human review | Pending | Human review can identify warnings or corrections, but the CLI has no audited `skill revise` command yet. | Temporary manual edits are development-only workarounds; implement named feedback, original-version preservation, regeneration provenance, a new hash, and validation reset. |
+| Controlled Codex testing | Implemented for explicit invocation | Approval freezes a hash without active installation. `eval prepare-environment` gives matched repos the same control-plane MCP; `eval prepare-treatment` copies the package into treatment-only `.amadeus/evaluations` state; MCP verifies candidate/hash/path/thread load proof. | A human still chooses and invokes the skill during controlled treatment. |
 | Generalized evaluation | Implemented | Stores matched baseline/treatment/negative trials, rejects treatment without load proof, computes median tokens/latency/tool calls, and applies reliability, safety, negative, value, and 20% regression gates. | The current slice records harness evidence; it does not autonomously invent test repositories or verifiers. |
-| Final promotion | Implemented | A passing live comparison becomes `evaluation_passed`; a separate named reviewer and rationale are required before creating an active version and retrieval entry. | No automatic promotion. |
+| Final promotion | Implemented | A passing live comparison becomes `evaluation_passed`; a separate named reviewer and rationale are required before copying the unchanged package into `.agents/skills/`, creating an active version, and indexing retrieval. | No automatic promotion. |
 | Retrieval | Implemented for active skills | Hard compatibility/anti-regex filters, FTS5, deterministic hash similarity, safe regex, stored signals, threshold, margin, explanation, and abstention. | Only previously active skills can be returned; preview candidates cannot. |
 | Managed-run activation | Implemented | Before a captured run, Amadeus searches active skills. If one clears threshold and margin, only its body is appended to the managed Codex prompt. | No skill composition or implicit preview activation. |
 | MCP stdio | Implemented | `init` writes a project-scoped Codex MCP entry. Codex starts it on demand. Six tools cover search, explanation, resolution, feedback, active-skill loading, and outcomes. | The MCP does not create/approve candidates; those remain explicit human CLI/dashboard actions. |
@@ -212,15 +213,14 @@ local reviewed_preview
                   named testing approval
                          |
                          v
-             frozen explicit-only Codex exposure
+             frozen isolated treatment snapshot
                          |
-                         +--> no active retrieval or promotion
+                         +--> no `.agents/skills` or active retrieval
 ```
 
-The v1.0 code and evidence modeled candidate → evaluating → active → rollback /
-deprecate / retire. In 1.1, the active promotion part is deliberately cut from
-the command surface. Historical active/evaluation evidence remains visible,
-but a newly created preview stops at human inspection.
+The active path now requires deterministic validation, testing approval,
+isolated matched and negative evidence, a passing gate, and separate final
+human approval. Candidate testing never installs into `.agents/skills/`.
 
 ## What was cut or deferred
 

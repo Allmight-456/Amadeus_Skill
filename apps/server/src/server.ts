@@ -13,6 +13,7 @@ import {
 } from "./candidate-authoring.js";
 import {
   approveCandidateForTesting,
+  prepareCandidateTreatment,
   validateCandidateForTesting,
 } from "./candidate-validation.js";
 import {
@@ -122,6 +123,25 @@ export async function buildServer() {
         candidateId: request.params.id,
         reviewer: request.body.reviewer ?? "",
         rationale: request.body.rationale ?? "",
+      });
+    } catch (error) {
+      return reply.code(400).send({
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+
+  app.post<{
+    Params: { id: string };
+    Body: { treatmentRepo?: string };
+  }>("/api/candidates/:id/prepare-treatment", async (request, reply) => {
+    try {
+      if (!request.body?.treatmentRepo?.trim()) {
+        return reply.code(400).send({ error: "Treatment repository is required." });
+      }
+      return prepareCandidateTreatment({
+        candidateId: request.params.id,
+        treatmentRepo: request.body.treatmentRepo,
       });
     } catch (error) {
       return reply.code(400).send({

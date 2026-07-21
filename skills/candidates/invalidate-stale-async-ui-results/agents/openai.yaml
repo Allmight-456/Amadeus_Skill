@@ -1,0 +1,6 @@
+interface:
+  display_name: "Invalidate Stale Async UI Results"
+  short_description: "Prevent stale async UI result overwrites"
+  default_prompt: "Use $invalidate-stale-async-ui-results to diagnose and fix this asynchronous UI race."
+policy:
+  allow_implicit_invocation: false

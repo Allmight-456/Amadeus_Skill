@@ -198,6 +198,19 @@ integration below were built during this implementation session.
 - Full evidence and the repeatable operator workflow are in
   `docs/11_NODE_SASS_CONTROLLED_TEST_REPORT.md` and
   `docs/12_SKILL_WORKFLOW_GUIDE.md`.
+- Replaced pre-promotion `.agents/skills` exposure with frozen copies under an
+  isolated treatment repository's `.amadeus/evaluations` state. MCP now
+  verifies candidate ID, hash, and prepared path before accepting load proof;
+  `.agents/skills` installation occurs only during final human promotion.
+- Completed a real async-search controlled evaluation with one matched pair
+  and one negative abstention. Both capability trials passed, but treatment
+  regressed input tokens by 49.05%, latency by 53.80%, and tool calls by 30%,
+  so the promotion gate correctly failed and no active skill was installed.
+- Added per-tool MCP approval for only the evaluation load-receipt operation
+  and a 15-minute Codex process-group timeout after an invalid treatment run
+  exposed a silent non-interactive approval stall.
+- Recorded the full measured evidence in
+  `docs/13_ASYNC_SEARCH_CONTROLLED_TEST_REPORT.md`.
 
 ### Deliberate limitations
 

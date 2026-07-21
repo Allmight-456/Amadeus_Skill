@@ -1033,7 +1033,7 @@ function Candidates({
         return;
       }
       setNotice(
-        `Approved and exposed to normal Codex. Explicitly invoke ${body.invocation}.`,
+        "Testing approval recorded. Prepare an isolated treatment snapshot with the CLI; no active Codex skill was installed.",
       );
       await refresh();
     } finally {
@@ -1273,8 +1273,8 @@ function Candidates({
                 Approve for controlled testing
               </button>
               <small>
-                Approval exposes this exact candidate to normal Codex with
-                implicit invocation disabled.
+                Approval freezes this exact candidate. It does not install the
+                skill into .agents/skills.
               </small>
               <button
                 disabled={

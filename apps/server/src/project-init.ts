@@ -39,12 +39,42 @@ export function projectMcpConfigured(): boolean {
   return readFileSync(configPath, "utf8").includes(MCP_START);
 }
 
+export function prepareEvaluationEnvironment(input: {
+  evaluationRepo: string;
+  controlProject?: string;
+}): { path: string; changed: boolean; command: string } {
+  const evaluationRepo = path.resolve(input.evaluationRepo);
+  const controlProject = path.resolve(input.controlProject ?? getProjectRoot());
+  if (!existsSync(evaluationRepo)) {
+    throw new Error(`Evaluation repository does not exist: ${evaluationRepo}`);
+  }
+  return writeMcpConfig({
+    configPath: path.join(evaluationRepo, ".codex", "config.toml"),
+    controlProject,
+    cwd: evaluationRepo,
+    approveSkillLoadReceipt: true,
+  });
+}
+
 function installProjectMcpConfig(): {
   path: string;
   changed: boolean;
   command: string;
 } {
   const paths = getRuntimePaths();
+  return writeMcpConfig({
+    configPath: paths.codexConfig,
+    controlProject: paths.projectRoot,
+    cwd: paths.projectRoot,
+  });
+}
+
+function writeMcpConfig(input: {
+  configPath: string;
+  controlProject: string;
+  cwd: string;
+  approveSkillLoadReceipt?: boolean;
+}): { path: string; changed: boolean; command: string } {
   const mcpEntry = path.join(PACKAGE_ROOT, "dist", "mcp.js");
   const block = [
     MCP_START,
@@ -53,16 +83,23 @@ function installProjectMcpConfig(): {
     `args = [${[
       mcpEntry,
       "--project",
-      paths.projectRoot,
+      input.controlProject,
     ]
       .map((value) => JSON.stringify(value))
       .join(", ")}]`,
-    `cwd = ${JSON.stringify(paths.projectRoot)}`,
+    `cwd = ${JSON.stringify(input.cwd)}`,
+    ...(input.approveSkillLoadReceipt
+      ? [
+          "",
+          "[mcp_servers.amadeus.tools.record_candidate_skill_load]",
+          'approval_mode = "approve"',
+        ]
+      : []),
     MCP_END,
   ].join("\n");
-  mkdirSync(path.dirname(paths.codexConfig), { recursive: true });
-  const current = existsSync(paths.codexConfig)
-    ? readFileSync(paths.codexConfig, "utf8")
+  mkdirSync(path.dirname(input.configPath), { recursive: true });
+  const current = existsSync(input.configPath)
+    ? readFileSync(input.configPath, "utf8")
     : "";
   const escapedStart = escapeRegExp(MCP_START);
   const escapedEnd = escapeRegExp(MCP_END);
@@ -75,9 +112,9 @@ function installProjectMcpConfig(): {
       ? current.replace(existingTable, `${block}\n`)
       : `${current.trimEnd()}${current.trim() ? "\n\n" : ""}${block}\n`;
   const changed = next !== current;
-  if (changed) writeFileSync(paths.codexConfig, next);
+  if (changed) writeFileSync(input.configPath, next);
   return {
-    path: paths.codexConfig,
+    path: input.configPath,
     changed,
     command: `${process.execPath} ${mcpEntry}`,
   };

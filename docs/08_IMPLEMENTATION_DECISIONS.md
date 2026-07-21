@@ -204,7 +204,7 @@ hackathon vertical slice. The earlier documents use the working title
 
 ## ADR-017 — Frozen candidate exposure for explicit Codex testing
 
-- **Status:** accepted and implemented for the first controlled-testing slice
+- **Status:** superseded by ADR-019
 - **Decision:** keep the canonical generated package under
   `skills/candidates/`. After deterministic pre-use validation and a separate
   named human approval, expose that exact package to normal Codex through a
@@ -235,3 +235,27 @@ hackathon vertical slice. The earlier documents use the working title
   20% or more.
 - **Promotion:** a passing comparison changes only the candidate evaluation
   state. Activation still requires a separate named human and rationale.
+
+## ADR-019 — Isolated treatment snapshots; active export only after promotion
+
+- **Status:** accepted and implemented
+- **Decision:** testing approval freezes the candidate hash but does not write
+  to `.agents/skills/`. `amadeus eval prepare-treatment` copies the frozen
+  package into `.amadeus/evaluations/candidates/<candidate>/<hash>/` inside an
+  isolated treatment repository.
+- **Matched environment:** `amadeus eval prepare-environment` gives baseline
+  and treatment repositories the same Amadeus MCP tool surface while pointing
+  durable evidence back to the control project.
+- **Invocation:** normal Codex is explicitly pointed to the frozen skill path.
+  The Amadeus MCP load receipt requires candidate ID, hash, and prepared path,
+  and verifies the snapshot before treatment evidence is accepted.
+- **Promotion boundary:** only a passing measured gate plus final named human
+  approval copies the unchanged candidate into `.agents/skills/` and activates
+  registry retrieval.
+- **Why:** controlled evaluation needs the skill body, but the active Codex
+  skill directory must contain only procedures that have earned promotion.
+- **Non-interactive approval behavior:** Amadeus launches captured `codex exec`
+  with `--ask-for-approval never` and configures only the intentional
+  `record_candidate_skill_load` audit write with MCP
+  `approval_mode = "approve"` in isolated evaluation repositories. Other tool,
+  workspace, and network boundaries still fail closed.

@@ -26,6 +26,8 @@ temporary copy does not promote the root project skill.
 5. Transfer the package to `.agents/skills/` only if both the promotion gate and
    human approval are positive.
 
-The included SQLAlchemy candidate is structurally valid and capability-tested,
-but its measured value gate failed. It therefore remains blocked from runtime
-transfer for honest review and demonstration of the governance boundary.
+The repository includes three real candidates: SQLAlchemy detached-instance,
+legacy Node Sass migration, and stale asynchronous UI-result invalidation.
+They are reusable, inspectable skill packages and hackathon evidence, but none
+is presented as active: each registry entry records its actual evaluation and
+promotion-gate result.

@@ -207,3 +207,71 @@ the center of development unless the owner explicitly asks for them.
   the approved candidate hash and optional Codex thread ID.
 - Long-running `codex exec` candidate generation needs periodic elapsed-time
   output; five-second progress reporting was added to the CLI.
+
+# 2026-07-21 — Reusable React bug fixture
+
+- A useful skill evaluation case should represent a recurring engineering
+  failure, not merely a difficult one-off migration. The selected fixture is
+  an out-of-order asynchronous search response because it appears across
+  search, autocomplete, filters, and dashboards.
+- The fixture separates compilation from behavioral correctness: the React
+  production build passes, while a focused deterministic regression test fails
+  only because an older request overwrites the latest result.
+- For intentional bug fixtures, Codex should add the smallest realistic feature
+  and failing verifier without embedding the solution in the task or silently
+  fixing the bug during setup.
+- The attempted `COPY FROM HERE` / `END COPY` convention made the command less
+  clear because those labels looked like additional terminal instructions. A
+  copyable command should visually identify itself: introduce it with one short
+  sentence, put only the exact command in a single fenced code block, and place
+  all explanation outside that block. Do not add textual boundary markers that
+  a user might accidentally copy.
+- Live candidate review exposed a missing lifecycle operation: when a human
+  finds a correctable generated-skill warning, Amadeus cannot record that
+  feedback and regenerate a traceable revision. Add a generalized
+  `amadeus skill revise` flow that preserves the original version, named
+  reviewer feedback, source provenance, regenerated version/hash, progress,
+  and reset validation state. Direct file editing is acceptable only as an
+  explicitly authorized development workaround until that flow exists.
+- The first controlled-testing slice conflated testing availability with active
+  Codex installation by writing an approved candidate to `.agents/skills`.
+  These are separate governance states. Testing should use a frozen snapshot in
+  isolated `.amadeus/evaluations` state with verified path/hash load proof;
+  `.agents/skills` must remain a post-gate, final-human-promotion destination.
+
+# 2026-07-21 — Non-interactive MCP treatment reliability
+
+- A non-interactive `codex exec` treatment stalled after thread creation when
+  the audit-write MCP load-receipt tool required an approval. The CLI emitted
+  no actionable progress while the parent, Codex child, and MCP child remained
+  alive. Amadeus now sets `approval_mode = "approve"` only for
+  `record_candidate_skill_load` in isolated evaluation configs.
+- `--ask-for-approval never` is not enough to express that one intentional MCP
+  write should proceed while other approval boundaries remain closed. Tool-
+  specific MCP approval configuration is the clearer and safer contract.
+- Long-running harness children need a bounded lifecycle. Amadeus now applies
+  a 15-minute timeout and terminates the Codex process group so MCP children do
+  not remain orphaned after interruption.
+- The real async-search evaluation showed why measured gates matter: the skill
+  loaded correctly and solved the task, but regressed input tokens, latency,
+  and tool calls. Successful invocation is not evidence of product value.
+- The current end-to-end comparison includes skill discovery, frozen-snapshot
+  instructions, and the audit receipt in treatment cost. That is honest total
+  product overhead, but it does not isolate whether the procedure shortened
+  the actual diagnosis. Reports should distinguish end-to-end cost from
+  solve-only cost before making broader claims about skill quality.
+- A single matched pair is useful workflow proof but is too noisy for a strong
+  causal performance claim. The submission should present these runs as real
+  governance evidence, not as proof that every candidate improves Codex.
+
+# 2026-07-21 — Hackathon branch cleanup
+
+- Generated npm tarballs and external evaluation worktrees are release/testing
+  artifacts, not source, and must stay out of Git.
+- Real generated skills belong in the governed `skills/candidates/` source
+  area with their metadata, review surface, registry status, and measured
+  evidence. Copying them into the Amadeus repository does not imply promotion
+  or automatic activation.
+- Submission readiness is clearer when the repository shows both outcomes:
+  reusable candidate packages are preserved, while failed value gates remain
+  visible and prevent `.agents/skills/` activation.

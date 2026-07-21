@@ -143,6 +143,8 @@ export async function runCodexJson(input: {
   }
 
   const args = [
+    "--ask-for-approval",
+    "never",
     "exec",
     "-m",
     CODEX_MODEL,
@@ -159,10 +161,18 @@ export async function runCodexJson(input: {
   args.push(input.prompt);
 
   return await new Promise<CodexRunResult>((resolve, reject) => {
+    const configuredTimeoutMs = Number(
+      process.env.AMADEUS_CODEX_TIMEOUT_MS ?? 15 * 60 * 1_000,
+    );
+    const timeoutMs =
+      Number.isFinite(configuredTimeoutMs) && configuredTimeoutMs > 0
+        ? configuredTimeoutMs
+        : 15 * 60 * 1_000;
     const child = spawn("codex", args, {
       cwd: input.cwd,
       env: codexChildEnvironment(),
       stdio: ["pipe", "pipe", "pipe"],
+      detached: process.platform !== "win32",
     });
     const events: CodexJsonEvent[] = [];
     const normalized: Array<
@@ -214,8 +224,24 @@ export async function runCodexJson(input: {
     child.stderr.on("data", (chunk) => {
       stderr += redactText(String(chunk));
     });
-    child.on("error", reject);
+    const timeout = setTimeout(() => {
+      stderr += `Codex run exceeded ${timeoutMs}ms and was terminated.\n`;
+      if (child.pid && process.platform !== "win32") {
+        try {
+          process.kill(-child.pid, "SIGTERM");
+        } catch {
+          child.kill("SIGTERM");
+        }
+      } else {
+        child.kill("SIGTERM");
+      }
+    }, timeoutMs);
+    child.on("error", (error) => {
+      clearTimeout(timeout);
+      reject(error);
+    });
     child.on("close", (code) => {
+      clearTimeout(timeout);
       resolve({
         exitCode: code ?? 1,
         threadId,

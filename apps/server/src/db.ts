@@ -1,4 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import path from "node:path";
 import type {
   CandidateSkillSpec,
   EvalComparison,
@@ -8,7 +10,7 @@ import type {
   SessionEvent,
 } from "@amadeus/contracts";
 import { CandidateSkillSpecSchema } from "@amadeus/contracts";
-import { ensureRuntimeDirectories } from "./config.js";
+import { ensureRuntimeDirectories, getProjectRoot } from "./config.js";
 import {
   DEMO_IDS,
   demoCandidate,
@@ -17,7 +19,7 @@ import {
   liveComparison,
   liveEvaluationArtifact,
 } from "./demo-data.js";
-import { id, now, parseJson } from "./utils.js";
+import { id, now, parseJson, stableHash } from "./utils.js";
 
 type Row = Record<string, unknown>;
 
@@ -1117,10 +1119,12 @@ export function promoteCandidate(
   }
   const approval = getLatestCandidateTestApproval(candidateId);
   const validation = getLatestCandidateValidation(candidateId);
+  const currentCandidateHash = hashCandidateFiles(candidate);
   if (
     !approval ||
     !validation ||
-    approval.candidateHash !== validation.candidateHash
+    approval.candidateHash !== validation.candidateHash ||
+    approval.candidateHash !== currentCandidateHash
   ) {
     throw new Error("Frozen candidate approval is missing or stale.");
   }
@@ -1137,8 +1141,10 @@ export function promoteCandidate(
     throw new Error("Promotion gate has not passed");
   }
   const database = getDatabase();
+  let activationPath: string | undefined;
   database.exec("BEGIN IMMEDIATE");
   try {
+    activationPath = installPromotedCandidate(candidate);
     if (!existing) {
       database
         .prepare(
@@ -1177,14 +1183,69 @@ export function promoteCandidate(
       targetType: "skill_version",
       targetId: versionId,
       rationale,
-      data: { candidateId, comparison: latestEvaluation.comparison },
+      data: {
+        candidateId,
+        comparison: latestEvaluation.comparison,
+        activationPath,
+      },
     });
     database.exec("COMMIT");
   } catch (error) {
     database.exec("ROLLBACK");
+    if (activationPath) rmSync(activationPath, { recursive: true, force: true });
     throw error;
   }
   return versionId;
+}
+
+function hashCandidateFiles(candidate: Record<string, unknown>): string {
+  const root = path.resolve(
+    getProjectRoot(),
+    String(candidate.packagePath ?? ""),
+  );
+  const spec = candidate.spec as CandidateSkillSpec;
+  const files = [
+    path.join(root, "SKILL.md"),
+    path.join(root, "agents", "openai.yaml"),
+    ...spec.resources.references.map((resource) =>
+      path.join(root, "references", path.basename(resource.path)),
+    ),
+    ...spec.resources.scripts.map((resource) =>
+      path.join(root, "scripts", path.basename(resource.path)),
+    ),
+  ];
+  return stableHash(
+    files
+      .sort()
+      .map((file) =>
+        existsSync(file)
+          ? `${path.relative(root, file)}:${readFileSync(file, "utf8")}`
+          : `${path.relative(root, file)}:MISSING`,
+      )
+      .join("\n"),
+  );
+}
+
+function installPromotedCandidate(
+  candidate: Record<string, unknown>,
+): string {
+  const source = path.resolve(
+    getProjectRoot(),
+    String(candidate.packagePath ?? ""),
+  );
+  const skillsRoot = path.join(getProjectRoot(), ".agents", "skills");
+  const destination = path.join(skillsRoot, String(candidate.name));
+  if (!existsSync(path.join(source, "SKILL.md"))) {
+    throw new Error("Promoted candidate package is missing SKILL.md.");
+  }
+  if (existsSync(destination)) {
+    throw new Error(
+      `Active Codex skill destination already exists: ${destination}`,
+    );
+  }
+  mkdirSync(skillsRoot, { recursive: true });
+  cpSync(source, destination, { recursive: true, errorOnExist: true });
+  return path.relative(getProjectRoot(), destination);
 }
 
 function upsertSkillFts(

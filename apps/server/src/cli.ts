@@ -9,6 +9,7 @@ import {
 } from "./candidate-authoring.js";
 import {
   approveCandidateForTesting,
+  prepareCandidateTreatment,
   validateCandidateForTesting,
 } from "./candidate-validation.js";
 import {
@@ -29,7 +30,10 @@ import {
   recordCandidateTrial,
 } from "./evaluation.js";
 import { prepareEmbeddingModel } from "./embeddings.js";
-import { initializeProject } from "./project-init.js";
+import {
+  initializeProject,
+  prepareEvaluationEnvironment,
+} from "./project-init.js";
 import { buildServer } from "./server.js";
 import { startLiveSession } from "./session-runner.js";
 
@@ -216,7 +220,7 @@ skill
 skill
   .command("approve-testing")
   .description(
-    "Record named human approval and expose a frozen candidate to normal Codex",
+    "Record named human approval for isolated frozen-candidate testing",
   )
   .requiredOption("--candidate <id>", "Candidate ID")
   .requiredOption("--reviewer <name>", "Named human reviewer")
@@ -241,7 +245,7 @@ skill
       });
       process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
       process.stdout.write(
-        `Restart or open normal Codex in this repository, then explicitly select ${result.invocation}. No Amadeus run command is used for invocation.\n`,
+        "Testing approval recorded. Prepare a frozen snapshot with `amadeus eval prepare-treatment --candidate <id> --repo <isolated-treatment-repo>`. Nothing was copied to .agents/skills.\n",
       );
     },
   );
@@ -277,6 +281,35 @@ skill
 const evaluation = program
   .command("eval")
   .description("Record and compare generalized candidate evaluation trials");
+
+evaluation
+  .command("prepare-environment")
+  .description("Configure an isolated repository with the control-plane MCP")
+  .requiredOption("--repo <path>", "Baseline or treatment repository")
+  .action((options: { repo: string }) => {
+    process.stdout.write(
+      `${JSON.stringify(prepareEvaluationEnvironment({
+        evaluationRepo: options.repo,
+        controlProject: getProjectRoot(),
+      }), null, 2)}\n`,
+    );
+  });
+
+evaluation
+  .command("prepare-treatment")
+  .description("Copy a frozen candidate into isolated Amadeus treatment state")
+  .requiredOption("--candidate <id>", "Candidate ID")
+  .requiredOption("--repo <path>", "Isolated treatment repository")
+  .action((options: { candidate: string; repo: string }) => {
+    const prepared = prepareCandidateTreatment({
+      candidateId: options.candidate,
+      treatmentRepo: options.repo,
+    });
+    process.stdout.write(`${JSON.stringify(prepared, null, 2)}\n`);
+    process.stdout.write(
+      `Open normal Codex in the treatment repository and explicitly request: Use ${prepared.invocation}. Record the returned MCP load proof before counting the run as treatment.\n`,
+    );
+  });
 
 evaluation
   .command("record")

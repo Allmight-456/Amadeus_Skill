@@ -44,6 +44,12 @@ pytest are not core dependencies. The SQLAlchemy files under `fixtures/` are
 archived evidence for an earlier Python-specific evaluation task; they are only
 needed if someone deliberately reruns that fixture.
 
+The source repository also preserves three real governed candidate packages
+under `skills/candidates/`: SQLAlchemy detached-instance diagnosis, legacy Node
+Sass migration, and stale asynchronous UI-result invalidation. Their registry
+and review records expose their honest evaluation status; they are examples and
+reviewable candidates, not automatically activated npm-package defaults.
+
 ## Install and initialize
 
 Requirements:
@@ -155,9 +161,9 @@ Inspect:
   and
 - the exact reviewer and rationale in `skills/reviews/`.
 
-There is intentionally no command that copies a preview into `.agents/skills/`.
-That remains blocked until a future, user-approved matched evaluation and
-promotion flow is restored.
+Testing approval never copies a preview into `.agents/skills/`. Only a passing
+matched evaluation followed by final named human promotion installs the frozen
+package there.
 
 ## Skill or script?
 
